@@ -31,7 +31,7 @@ test("every gallery entry has its source and checker output without hydration", 
   }
 });
 
-test("the walkthrough's media and accessible text travel with the site", () => {
+test("the film's media and accessible text travel with the site", () => {
   const html = read("./dist/demo/index.html");
   assert.match(html, /<video[^>]*controls[^>]*>/);
   assert.doesNotMatch(html, /\bautoplay\b/);
@@ -39,6 +39,15 @@ test("the walkthrough's media and accessible text travel with the site", () => {
     assert.ok(readdirSync(new URL("./dist/demo/", import.meta.url)).includes(file));
   assert.match(read("./dist/demo/payment-demo.vtt"), /^WEBVTT/);
   assert.match(html, /243\/2500/);
+});
+
+test("the film opens its final example with five percent loss and no key", () => {
+  const html = read("./dist/demo/index.html");
+  const hash = html.match(/href="\.\.\/play\/#code=z([^"]+)">Run the 5% loss model/)[1];
+  assert.equal(source(hash), heroModel("0.05", false));
+  const home = read("./dist/index.html");
+  const { hero } = JSON.parse(home.match(/id="page-data">(.*?)<\/script>/s)[1]);
+  assert.equal(hero["5:false"], "3971/80000");
 });
 
 test("the published MP4 contains both a picture and a soundtrack", () => {

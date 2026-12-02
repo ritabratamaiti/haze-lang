@@ -214,19 +214,26 @@ const page = (dir, html) => { mkdirSync(join(DIST, dir), { recursive: true }); w
 page("", layout({ root: "./", path: "", canonical: "", title: "Haze · Probabilistic model checking", script: "home",
   description: "Check a payment retry under message loss, inspect a counterexample and run the same Haze source with an agent or on your machine.",
   body: home, data: { presets: PRESETS, hero: HERO } }));
-page("demo", layout({ root: "../", path: "demo/", canonical: "demo/", title: "A payment retry in Haze · Demo", script: "docs",
-  description: "Watch a payment retry, reuse its key, then edit and run the same Haze source in the playground.",
-  body: `<article class="wrap directory watch"><header class="page-head"><h1>A payment retry in Haze</h1>
-    <p>Watch the payment retry with English narration, or follow the captions with the sound off.</p></header>
-    <video width="1280" height="720" controls playsinline preload="metadata" poster="poster.jpg?edition=narrated" aria-label="Narrated payment retry demonstration">
-    <source src="payment-demo.mp4?edition=narrated" type="video/mp4"><track kind="captions" src="payment-demo.vtt?edition=narrated" srclang="en" label="English">
+page("demo", layout({ root: "../", path: "demo/", canonical: "demo/", title: "One payment. Two charges. · Haze", script: "docs",
+  image: "demo/poster.jpg?edition=launch-film",
+  description: "The server charges the card but its reply never arrives. Watch one retry, then change the loss rate in the same Haze model.",
+  body: `<article class="wrap directory watch"><header class="page-head"><h1>One payment. Two charges.</h1>
+    <p>The client never got a receipt. Should it pay again? A 26-second Haze film, with sound and captions.</p></header>
+    <video width="1280" height="720" controls playsinline preload="metadata" poster="poster.jpg?edition=launch-film" aria-label="One payment. Two charges. A Haze model of a lost reply.">
+    <source src="payment-demo.mp4?edition=launch-film" type="video/mp4"><track kind="captions" src="payment-demo.vtt?edition=launch-film" srclang="en" label="English">
     <a href="payment-demo.mp4">Download the video</a></video>
-    <p><a href="../#retry-heading">Try the experiment</a> · <a href="payment-demo.mp4?edition=narrated" download="haze-payment-retry-narrated.mp4">Download the narrated MP4</a></p>
-    <details class="contents"><summary>Text version</summary><p>Each request and reply has an independent 10% chance of getting lost.
-    The client can try three times. If the first payment succeeds but its reply is lost, the retry can charge the card again.
-    The chance of two or more charges is 9.72%.</p><p>With the same idempotency key on every attempt, Haze returns zero.
-    In the playground, changing <code>Client(true)</code> back to <code>Client(false)</code> restores the original result:
-    <code>0.0972</code>, or <code>243/2500</code>.</p></details>
+    <p><a href="../play/#code=${playHash(heroSrc("0.05", false))}">Run the 5% loss model</a> · <a href="../#retry-heading">Try the payment key</a> · <a href="payment-demo.mp4?edition=launch-film" download="haze-payment-trailer.mp4">Download the film</a></p>
+    <details class="contents"><summary>Read the film</summary>
+    <p>One payment. Two charges. The charge went through. The reply didn't. So the client tried again.
+    In this run the server received both requests and charged the card both times.</p>
+    <p>At 10% message loss, the chance of a repeat charge is 9.72%. That's <code>243/2500</code> across all runs:
+    the client tries at most three times, and each request and reply can be lost independently.</p>
+    <p>Reuse the payment key. Same retry. Zero duplicate charges. The browser checker drops from 9.72% to 0%.</p>
+    <p>Two other Haze reports led to fixes in go-retry and BackON. Their maintainers shipped the fixes in
+    <a href="https://github.com/sethvargo/go-retry/releases/tag/v0.6.0">go-retry v0.6.0</a> and
+    <a href="https://github.com/Xuanwo/backon/releases/tag/v1.7.0">BackON v1.7.0</a>.</p>
+    <p>Try a different loss rate. The model runs in your browser. The last shot turns the key off and
+    lowers message loss to 5%. The chance of a repeat charge is now 4.96375%.</p></details>
     <p class="doc-meta"><a href="gallery-preview.png">Gallery preview</a> · <a href="haze-gallery.zip" download>Download the four screenshots</a> · <a href="haze-icon.gif">Animated Haze icon</a></p></article>` }));
 for (const name of ["payment-demo.mp4", "payment-demo.vtt", "poster.jpg", "haze-icon.gif", "gallery-preview.png", "haze-gallery.zip"])
   cpSync(join(SITE, "content", "demo", name), join(DIST, "demo", name));

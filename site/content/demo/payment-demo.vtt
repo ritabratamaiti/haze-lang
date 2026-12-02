@@ -1,22 +1,19 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:04.920
-One payment, up to three attempts. A request or its reply can get lost.
+00:00:00.000 --> 00:00:02.600
+One payment. Two charges.
 
-00:00:04.920 --> 00:00:10.080
-Here the server charged the card, but the reply got lost. The client tries again.
+00:00:02.600 --> 00:00:07.040
+The charge went through. The reply didn't. So the client tried again.
 
-00:00:10.080 --> 00:00:15.960
-At 10% loss per message, the chance of another charge is 9.72%.
+00:00:07.040 --> 00:00:12.960
+At 10% message loss, the chance of a repeat charge is 9.72%.
 
-00:00:15.960 --> 00:00:21.920
-Reuse the same payment key. The server recognizes the retry and charges only once.
+00:00:12.960 --> 00:00:17.840
+Reuse the payment key. Same retry. Zero duplicate charges.
 
-00:00:21.920 --> 00:00:26.800
-Open this model in the Haze playground. With the key, the result is zero.
+00:00:17.840 --> 00:00:22.320
+Two other Haze reports led to fixes in go-retry and BackON.
 
-00:00:26.800 --> 00:00:30.120
-Change the argument to false, then run the check again.
-
-00:00:30.120 --> 00:00:36.920
-Back to 0.0972. That's exactly 243 out of 2,500.
+00:00:22.320 --> 00:00:26.320
+Try a different loss rate. The model runs in your browser.
