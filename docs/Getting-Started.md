@@ -1,12 +1,11 @@
 # Your first model
 
-In this guide you'll write a small Haze model, check it, and read what Haze says about it. You'll
-need Haze [installed](Installation.md), or you can follow along in the
-[playground](https://haze-lang.pages.dev/play/).
+Build a client that stops after its first successful call or its third attempt. Each call
+fails independently with probability 0.1. You'll compute how often the client gives up and
+check that it stays within the retry limit.
 
-The model is a client that calls a service which fails 10% of the time. The client tries up to
-three times. Two questions are worth asking about it: how often does it give up, and can the
-number of attempts ever go above three?
+To run the model, [install Haze](Installation.md) or paste the code into the
+[playground](https://haze-lang.pages.dev/play/).
 
 ## A system
 
@@ -28,13 +27,12 @@ system Client {
 #eval Client |= after[3] attempts
 ```
 
-A `system` has state variables, each with a starting value, and a `step` block that runs once per
-time step. `flip(0.9)` is `true` with probability 0.9, so each attempt succeeds 90% of the time.
-Once `ok` is true, or after three attempts, the step does nothing and the state stays the same.
+At step 0, `attempts` is 0 and `ok` is false. Each time the `step` block runs, the client can
+make one attempt. `flip(0.9)` gives it a fresh 90% chance of success. After success or a third
+failure, the condition is false and later steps leave the state unchanged.
 
-The two lines at the end are queries. `#prob` asks how likely a property is, and
-`Client |= eventually[3] ok` means "in a run of `Client`, `ok` becomes true within 3 steps".
-`#eval` shows the distribution of a value, here the number of attempts after 3 steps.
+The `#prob` query asks whether `ok` becomes true by step 3 of `Client` and with what
+probability. The `#eval` query asks for the distribution of `attempts` at step 3.
 
 Run it:
 
@@ -51,16 +49,18 @@ client.hz:13:1: info: #eval Client |= after[3] attempts
   3  ↦ 0.01
 ```
 
-Each message starts with the file, line and column of the declaration it's about. The client
-succeeds with probability 0.999, which is 1 - 0.1³. Haze didn't simulate the client to get that:
-it followed every possible run and added up their probabilities exactly. The distribution of
-`attempts` says the client needs one attempt 90% of the time, two 9% of the time, and three 1% of
-the time.
+The file, line, and column identify each query. The only way to give up is to lose all three
+attempts: 0.1³ = 0.001. That leaves a success probability of 0.999. Haze adds the probabilities
+of the modeled outcomes; it doesn't sample runs.
+
+The second result counts attempts rather than successes. The client makes one attempt 90% of
+the time, two attempts 9% of the time, and three attempts 1% of the time. That last group
+includes both a success on the third attempt and a third failure.
 
 ## Claims and theorems
 
-Queries print information. To have Haze check a requirement, write a `claim` or a `theorem`. Add
-these lines to the file:
+To make the checker enforce a requirement rather than just report a number, add these lines
+to `client.hz`:
 
 ```haze
 claim usually_succeeds : Client |= eventually[3] ok with prob >= 0.999
@@ -68,9 +68,9 @@ theorem at_most_three : Client |= always[5] attempts <= 3
 theorem always_succeeds : Client |= eventually[3] ok
 ```
 
-A claim with `with prob >= q` is accepted if the property holds with probability at least `q`. A
-theorem must hold on every run that can happen. `always[5]` means "at every step from 0 to 5".
-Running the file again prints three more results:
+The claim requires at least 0.999 probability of success. The two theorems require certainty:
+the first checks the attempt count at steps 0 through 5, and the second checks for success by
+step 3. Run the file again:
 
 ```
 client.hz:15:1: info: claim usually_succeeds
@@ -89,19 +89,20 @@ client.hz:17:1: error: theorem always_succeeds
     state: attempts = 3, ok = false
 ```
 
-The claim holds, since 0.999 meets the bound exactly. The first theorem holds on every run. The
-second is rejected, because three failures in a row are possible, and Haze shows that run: after
-3 steps, with probability 0.001, the client has used all its attempts and `ok` is still false.
-"Never reached on this path" means `ok` never became true on it.
+`usually_succeeds` meets its bound exactly. `at_most_three` holds on every run through the
+five steps it checks. `always_succeeds` fails: the counterexample has `attempts = 3` and
+`ok = false` at step 3. “Never reached on this path” means none of those attempts succeeded.
+The run has probability 0.001, enough to rule out certainty.
 
-A rejected declaration is reported as an `error`, and `haze` exits with status 1, so a model can
-fail a CI build. The other lines in each result, such as `grade` and `states/step`, are explained
-in [Reading results](Reading-Results.md).
+The rejected theorem gives `haze` exit status 1 even though the other two declarations pass.
+A CI job can use that status to fail the build. See [Reading results](Reading-Results.md)
+for the `grade` and `states/step` lines.
 
 ## A rate you only roughly know
 
-The failure rate of a real service is rarely known exactly. Suppose 10% is your best guess, 5%
-is possible, and 20% is less likely but can't be ruled out. A fuzzy parameter says exactly that:
+Suppose 10% is your best estimate of the failure rate, 5% fits the available evidence, and
+20% has less support but remains possible. Save this version as `client_rough.hz`. It keeps
+the same retry policy and changes the delivery target to 99%:
 
 ```haze
 param fail : Num ~= {0.05: 0.5, 0.1: 1, 0.2: 0.3}
@@ -120,9 +121,9 @@ system Client {
 claim usually_succeeds : Client |= eventually[3] ok with prob >= 0.99
 ```
 
-Each value of `fail` has a possibility from 0 to 1. At least one value must have possibility 1.
-The possibilities aren't probabilities: they say how acceptable each value is as an estimate, and
-they don't have to add up to 1.
+Each pair in `fail` gives a candidate rate and its *possibility*, from 0 to 1. At least one
+candidate must have possibility 1. The possibilities needn't sum to 1: the client doesn't
+draw a rate for each attempt. Haze checks the same three attempts at each fixed rate.
 
 ```
 client_rough.hz:14:1: info: claim usually_succeeds
@@ -135,23 +136,22 @@ client_rough.hz:14:1: info: claim usually_succeeds
     fail = 0.2   π 0.3     0.992
 ```
 
-The table at the bottom has the exact probability for each value of `fail`. Above it, Haze
-combines them into two numbers. The belief, 0.9969, is how strongly what you know guarantees the
-property, and the plausibility, 0.999438, is how strongly it allows it. A `with prob >=` bound is
-checked against the belief, so it has to hold even when the pessimistic values are taken into
-account. [Fuzzy parameters](Fuzzy-Parameters.md) explains how the two numbers are computed and
-how to choose possibilities.
+Read across the last row: if `fail` is 0.2, the success probability is 0.992. The `π 0.3`
+beside it rates the support for that estimate. Haze combines the three rows into a lower bound
+(*belief*) of 0.9969 and an upper bound (*plausibility*) of about 0.999438. `with prob >=`
+uses the belief. Since 0.9969 exceeds 0.99, the claim passes. [Fuzzy parameters](Fuzzy-Parameters.md)
+shows the calculation and how to choose possibilities.
 
 ## Tests from the model
 
-A model can also produce test cases for the code it describes. Add this line:
+To generate tests for a client implementation, add this line to `client_rough.hz`:
 
 ```haze
 #tests[3] Client |= eventually[3] ok
 ```
 
-Haze lists the runs of `Client` from the most likely to the least, with the random decisions made
-at each step:
+Haze uses the best-supported rate, `fail = 0.1`, for the replay cases. It prints the three
+most likely runs in order, then the remaining run on which the client gives up:
 
 ```
 client_rough.hz:15:1: info: #tests[3] Client |= eventually[3] ok
@@ -178,10 +178,14 @@ client_rough.hz:15:1: info: #tests[3] Client |= eventually[3] ok
   statistical test at fail = 0.2: a run of code that matches the model fails this property with probability 0.008. Run the real code 8755 times and allow up to 113 failures: code that matches the model then fails the test with probability ≈7.88428e-7, and code that fails twice as often is caught with probability ≈0.990002
 ```
 
-Each run is a test: make the real client's calls succeed or fail in that order, and check that it
-ends in the state shown. The last line is for testing the real client against a real, flaky
-service, where individual failures are expected. [Testing real code](../examples/Conformance/README.md) shows how to
-connect these to an implementation.
+For run 2, make the first call fail and the second succeed. The client should stop with
+`attempts = 2` and `ok = true`. Replay the other runs the same way.
+
+The last line sizes a different test, for independent runs with random losses. It uses
+`fail = 0.2`, where the client gives up most often: 0.2³ = 0.008. At that rate the plan
+allows up to 113 failures in 8,755 runs. Use that allowance, not a requirement that every
+run succeed. [Testing real code](../examples/Conformance/README.md) shows how to run both
+kinds of test against an implementation.
 
 ## Next steps
 

@@ -1,9 +1,9 @@
 /-
 # Doubling $50 at roulette
 
-On an American wheel, one $50 bet on red gives you a 47.4% chance of leaving
-with $100. Bet $1 on red until you reach $100 or go broke, and the chance is
-0.51%.
+Put $50 on red at an American roulette table and the chance of leaving with
+$100 is 47.4%. Start with the same $50 and stake one dollar at a time until
+you double it or go broke: the chance is 0.51%.
 
 To run it locally, use `haze bold_play.hz`. The $1 strategy fails the last
 section's 40% requirement, so the checker exits with status 1.
@@ -44,9 +44,9 @@ system Flat(p : Num, stake : Num, start : Num) {
 /-
 ## The stake at $60
 
-At $60, a $40 win is enough to reach $100. Betting the other $20 as well
-would buy nothing toward that goal. Lose the $40 bet and you can still play.
-The rule in the model is just:
+With $60 in hand you need another $40. A $40 bet leaves enough to try again
+if you lose. A $60 bet has no better chance of getting you to $100 and leaves
+nothing if you lose. That's why the stake is:
 
 ```haze
 let stake := min(money, 100 - money)
@@ -108,8 +108,8 @@ includes all those trips around the loop: Haze solves an equation for each
 reachable balance. On the American wheel the chance of reaching $100 from $30
 is 26.75% with bold play and 0.06% with $1 bets.
 
-On a fair wheel both strategies give exactly 30%. There's a useful check:
-the final balance must be either $0 or $100 and still average $30.
+On a fair wheel the final balance still averages $30. Since the only possible
+final balances are $0 and $100, each strategy must reach $100 exactly 30% of the time.
 
 Subtract the bold player's chance from that fair-game line and the notches
 are easier to see. At $50 one spin settles the game. From $25 a win lands
@@ -134,10 +134,10 @@ On this grid of 4,097 starting balances, the largest shortfall is 3.57 percentag
 /-
 ## If the odds are uncertain
 
-Roulette has the convenient property that you can count the pockets. Suppose
-instead that the bet still pays even money but you have to estimate the win
-rate. You think 49% is the best estimate, though you wouldn't rule out 50.5%.
-Here are four possible rates for the same game, each held fixed for a session:
+The number of pockets settles the odds at a roulette table. In another
+even-money game you might have only estimates. Suppose 49% is the one you
+trust most, although 50.5% is possible. The four alternatives below each
+describe a whole session played at one fixed rate:
 
 ```haze
 param win : Num ~= {0.49: 1, 0.495: 0.7, 0.5: 0.4, 0.505: 0.2}

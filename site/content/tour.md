@@ -1,11 +1,10 @@
 ## Exact probabilities
 
-Haze computes probabilities exactly, with fractions, instead of estimating them by running a
-simulation many times. A random value is declared with `input` and a distribution after `~`.
-`flip(p)` is true with probability `p`, and `uniform(a, b)` picks a whole number from `a` to `b`.
+Two fair six-sided dice have 36 equally likely outcomes. Six add up to seven; six are doubles.
+The first two queries both return `1/6`, without sampling any rolls.
 
-`#prob` asks how likely something is, and `#eval` shows a whole distribution. Hover over a
-number to see its exact value. Try changing the dice to `uniform(1, 8)`.
+`input` names a random value. `uniform(1, 6)` includes both endpoints. Change one die to
+`uniform(1, 8)` and use the `#eval` output to see what happened to the possible totals.
 
 ```haze
 input die1 : Num ~ uniform(1, 6)
@@ -17,9 +16,9 @@ input die2 : Num ~ uniform(1, 6)
 
 ## Definitions and distributions
 
-`def` names a value, which can depend on random inputs. A distribution can also be written out
-in full, listing each value with its probability. Here a request goes to one of three regions,
-and each region has its own failure rate.
+A request goes east half the time, west 30% of the time and to Asia for the remaining 20%.
+`match` looks up the failure rate for the chosen region. The total failure probability is
+`0.5 × 0.01 + 0.3 × 0.02 + 0.2 × 0.05`, or `21/1000`.
 
 ```haze
 enum Region = East | West | Asia
@@ -34,12 +33,11 @@ input failed : Bool ~ flip(fail_rate)
 
 ## Systems that change over time
 
-Most software has state that changes step by step. A `system` declares state variables and a
-`step` block that runs once per time step. A property about a system says when to look:
-`after[k]` at step `k`, `always[k]` at every step up to `k`, and `eventually[k]` at some step up
-to `k`.
+The worker stops as soon as the service answers. It gets at most three attempts, each with a
+fresh 20% chance of failure. All three fail with probability `1/125`.
 
-This worker calls a service that fails 20% of the time, and makes up to three calls in all.
+The `step` block advances the worker once. `eventually[3]` asks whether it finished by the
+third step; `after[3]` reads its call count at that step, even if it finished earlier.
 
 ```haze
 system Worker {
@@ -59,10 +57,10 @@ system Worker {
 
 ## Theorems and counterexamples
 
-A `theorem` must hold on every run that can happen. When it doesn't, Haze shows a run that
-breaks it. This client retries a payment when a message is lost, and the server charges the
-card every time a request reaches it. Change `charges := charges + 1` to
-`if charges == 0 { charges := 1 }` (an idempotency key) and Haze proves the theorem.
+The theorem says the charge count never exceeds one in six steps. Let a request arrive and
+its reply get lost. If the retry arrives too, look at `charges` in the counterexample.
+Replace the increment with `if charges == 0 { charges := 1 }` to model a server that
+recognizes the second request as the same payment.
 
 ```haze
 system Client {
@@ -85,9 +83,9 @@ theorem never_charged_twice : Client |= always[6] charges <= 1
 
 ## Claims with bounds
 
-A `claim` says how likely something must be, with `with prob >= q` or `with prob <= q`. It's
-checked exactly, so a bound of 0.999 means 0.999 and not "roughly". A claim that fails shows a
-run, just as a theorem does.
+At 95% success per attempt, three attempts deliver with probability `0.999875`. The client
+needs the third attempt only if the first two fail, with probability `0.0025`. The first
+claim sets a minimum for delivery; the second sets a maximum for needing that last call.
 
 ```haze
 system Retry {
@@ -107,11 +105,13 @@ claim rarely_three_tries : Retry |= eventually[3] tries == 3 with prob <= 0.01
 
 ## Rough numbers
 
-You rarely know a rate exactly. A fuzzy parameter (`param ... ~=`) lists the values you think are possible, each with a possibility from 0 to 1, where 1 means
-fully possible. The answer is then a range: the
-*belief* is how strongly what you know guarantees the property, and the *plausibility* is how
-strongly it allows it. The table shows the result for each value. Here the claim fails: at the
-pessimistic 5% rate, one retry isn't quite enough. Try `with prob >= 0.99`.
+Suppose the failure rate is fixed, but you have three estimates for it. In `param fail`,
+the number after each colon describes how plausible the estimate is. These numbers aren't
+the chances of drawing one rate or another; they need not sum to one.
+
+Both attempts use the same rate. At 2% loss they both fail with probability `0.0004`;
+at 5% it's `0.0025`. Read the parameter table before deciding whether the `0.999` delivery
+requirement holds.
 
 ```haze
 param fail : Num ~= {0.01: 0.5, 0.02: 1, 0.05: 0.4}
@@ -125,9 +125,9 @@ claim one_retry_is_enough : not (first and second) with prob >= 0.999
 
 ## Evidence and Bayes' rule
 
-`observe` tells Haze something was seen to be true, and every later answer takes it into
-account. `given` asks a conditional question without changing the model. Here an alert fired,
-and the question is which component is at fault.
+Before the alert, the model puts the chance of a bad deployment at 20%. The alert is much
+more common for a database fault. Seeing it reduces the chance of a bad deployment to `4/67`.
+`given alert` conditions just one query; `observe alert` conditions the queries that follow it.
 
 ```haze
 enum Cause = Database | Network | Deploy
@@ -141,9 +141,9 @@ observe alert
 
 ## Runs of any length
 
-Without a bound, `eventually` and `always` look at the whole run, however long it lasts.
-`#expect ... steps until` gives the expected number of steps until something happens. In this
-game the gambler starts with 3 and stops at 0 or 6.
+Start halfway between zero and six dollars. Fair bets make either stopping point equally
+likely. The expected number of steps is nine, although no fixed number of steps guarantees
+that the game is over. Leave the horizon off `eventually` to include those longer games.
 
 ```haze
 system Game {
@@ -162,13 +162,12 @@ theorem never_negative : Game |= always money >= 0
 
 ## Tests ranked by probability
 
-`#tests` turns a model into test cases for the real code. It lists the runs from the most likely
-to the least, so a few tests cover almost all the behavior that actually happens, and it adds
-the rare runs where the property fails. For a property that fails by design some of the time,
-it also sizes a statistical test with a known false-alarm rate.
+The three most likely runs finish the job on attempt one, two or three. The missing case is
+three failures in a row. `#tests` reports both the suite's coverage and a failing run.
+Use its named decisions to drive a fake service in an implementation test.
 
-This is the last chapter. [Your first model](../docs/first-model/) goes further, and the
-[language reference](../docs/reference/) covers the rest of the language.
+[Read the worker tutorial](../docs/first-model/) for a longer model, or
+[look up a query](../docs/reference/) in the language reference.
 
 ```haze
 system Job {

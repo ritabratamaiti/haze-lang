@@ -2,29 +2,27 @@
 
 ## Is Haze ready to use?
 
-You can run a model in the [browser](https://haze-lang.pages.dev/play/), check it in
-[CI](CI.md) and replay its generated tests against an implementation. The
-[conformance example](../examples/Conformance/README.md) does all the checking locally with
-a Python client and the `haze` binary. Version 0.1 is experimental: pin the release used in
-CI because the language may change. The browser has an editor; this release does not ship an
-IDE extension.
+Version 0.1 is an experimental release. You can edit and check a model in the
+[browser](https://haze-lang.pages.dev/play/), run the checker in [CI](CI.md), or replay
+generated runs against an implementation. The [conformance example](../examples/Conformance/README.md)
+runs locally with Python and the `haze` binary. Pin the checker version in CI; the language
+may change between releases. There is a browser editor but no IDE extension in this release.
 
 ## Should I use Haze or PRISM?
 
 In Haze, the [three-send example](https://haze-lang.pages.dev/play/?example=rough-numbers)
 checks a 99.99% delivery target without assuming the loss rate is known exactly. It reports
 the probability at each candidate rate, checks the belief bound and shows a failure at 5%
-loss. Haze expresses the protocol in discrete steps. PRISM and Storm also analyze models with
-continuous time or nondeterministic choices and support reward properties. The
-[comparison](Comparison.md#prism-and-storm) covers these differences and links the results
-for models checked with all three tools.
+loss. Haze models discrete steps. If your question depends on continuous time, a
+nondeterministic choice, or a reward structure, those are distinctions that PRISM and Storm
+support and Haze doesn't. The [comparison](Comparison.md#prism-and-storm) describes the
+supported properties and links the results for models checked with all three tools.
 
 ## Why fuzzy parameters and not a prior distribution?
 
-A prior turns your uncertainty about a rate into more randomness, and the answer becomes a
-single probability that mixes the two. Sometimes that's what you want, and Haze can do it: make
-the rate an `input` with a distribution. Each world then draws one rate, and the random values
-that depend on it use that rate.
+Use a prior if you want to weight each candidate rate by its probability. In Haze, declare
+that rate as an `input`: each world draws one rate, and later references in that world use
+the same value. Here `#prob lost` averages the loss probabilities with the three prior weights:
 
 ```haze
 input loss : Num ~ {0.01: 0.3, 0.02: 0.5, 0.05: 0.2}
@@ -32,14 +30,14 @@ input lost : Bool ~ flip(loss)
 #prob lost
 ```
 
-A fuzzy parameter keeps the two kinds of uncertainty apart. You don't have to invent
-probabilities for a rate you've only estimated, and the answer shows how much of it depends on
-the estimate: a wide gap between belief and plausibility means the estimate matters, and the
-table shows which values are responsible. [Fuzzy parameters](Fuzzy-Parameters.md) has more.
+Use a fuzzy parameter if you can say which rates fit the evidence but can't assign them
+probabilities. The checker reports belief and plausibility rather than a prior-weighted
+average. Compare the rows by rate to see which estimates explain a gap between the bounds.
+[Fuzzy parameters](Fuzzy-Parameters.md) works through that calculation.
 
 ## Does a Haze theorem prove my system correct?
 
-An accepted theorem establishes the stated property for the model and its parameter values.
+An accepted theorem establishes the stated property for the model and its possible parameter values.
 If the model has three replicas and the property says `always[6]`, the result covers those
 replicas through step six. With `always` and no bound, the property covers runs of any length
 for that same model. [Testing real code](../examples/Conformance/README.md) checks the
@@ -51,20 +49,21 @@ connectives. The checker as a whole is not formally verified.
 
 ## Why exact fractions?
 
-A requirement like "at least 0.999" should be checked against the true probability, not against
-a floating-point approximation of it, which can round a 0.9989999 to 0.999. Exact fractions also
-make results reproducible, and they can be checked by hand.
+Suppose the threshold is 0.999 and the result is 0.9989999. Rounding the result to three
+decimal places would make it look like a pass. Haze compares the rational values before
+formatting them, so the claim fails. The fractions also let you reproduce an answer by hand.
 
-The cost is speed when the numbers get large. Most models check in a second or two, but a model
-with many steps of binomial arithmetic, such as the chip yield example in the gallery, takes
-several seconds natively and much longer in the browser.
+Large numerators and denominators take longer to compute with. Many example models take a
+second or two. The chip yield example in the gallery uses repeated binomial calculations and
+can take several seconds natively and considerably longer in the browser.
 
 ## What does "unknown" mean in a result?
 
-Some outcomes can't be computed within Haze's limits: a recursive function that runs out of fuel,
-or a state beyond the exploration limit of a property without a bound. Haze doesn't guess them.
-It counts them as unknown, which widens the result into an interval that contains the true
-value. Raising `--fuel` or `explore` narrows the interval when the unknown part is unlikely.
+An outcome is unknown if, for example, a function runs out of fuel or an unbounded check
+stops before exploring what follows a state. For a probability, Haze allows for failure in
+the lower bound and success in the upper bound. Raise `--fuel` for call depth or `explore`
+for state exploration. The interval narrows if the extra work resolves enough unknown
+probability; a larger budget doesn't guarantee an exact result.
 
 ## How large can a model be?
 
@@ -77,31 +76,31 @@ exhausted, the result accounts for unexplored behavior as unknown. The output re
 
 ## Does the playground send my code to a server?
 
-No. The playground runs a WebAssembly build of Haze in your browser, made from the same Lean code
-as the `haze` command. The website is static, and your code only leaves the page if you copy a
-share link, which holds the code in the link itself.
+No. The static site runs a WebAssembly build of the same Lean checker as the `haze` command.
+Checking a model doesn't upload it. A share link contains the model in the link itself, so
+anyone you give the link to can read it.
 
 ## Why is it written in Lean?
 
-Lean is both a programming language and a proof assistant. Haze uses it for the first, with exact
-rational arithmetic, native code, and a WebAssembly build; and for the second, to prove some of
-its foundations. Its design also follows Lean's: an elaborator that doesn't need to be trusted,
-and a small kernel that checks everything again. [Design and semantics](Design.md#starting-from-lean)
-explains how the parts correspond.
+The same Lean implementation supplies exact rational arithmetic for the native and WebAssembly
+builds. Lean is also a proof assistant; Haze uses it to prove laws used by its type checker and
+evaluator. As in Lean, the kernel checks the elaborator's output rather than trusting its type
+judgments. [Design and semantics](Design.md#starting-from-lean) maps the parts of the two systems.
 
 ## Can I use Haze at work?
 
-Yes. Haze is released under the [Functional Source License](https://github.com/ritabratamaiti/haze-lang/blob/main/LICENSE.md)
-(FSL-1.1-ALv2). You can use, modify and share it for any purpose, including inside a company and
-in commercial work, except offering Haze, or a product built on it with the same functionality,
-as a competing commercial product or service. Each release becomes available under the Apache
-License 2.0 two years after it's published.
+Yes, including for internal use at a company. The [Functional Source License](https://github.com/ritabratamaiti/haze-lang/blob/main/LICENSE.md)
+(FSL-1.1-ALv2) permits use, modification, and redistribution for noncompeting purposes, including
+commercial work. You can't offer Haze or a derivative as a competing commercial product or
+service. The license defines competing use, including substitutes and offerings with
+substantially similar functionality. Each release becomes available under the Apache License
+2.0 two years after publication.
 
 The FSL isn't an open-source license by the Open Source Initiative's definition, because of that
 one restriction. For a license that covers other uses, email ritabratamaiti@gmail.com.
 
 ## How can I contribute?
 
-Bug reports, examples and fixes are welcome. [CONTRIBUTING.md](https://github.com/ritabratamaiti/haze-lang/blob/main/CONTRIBUTING.md)
-describes how to build and test Haze, and asks contributors to sign a contributor license
-agreement.
+For a bug report, example, or proposed fix, start with [CONTRIBUTING.md](https://github.com/ritabratamaiti/haze-lang/blob/main/CONTRIBUTING.md).
+It explains how to propose a change, test it, and agree to the contributor license agreement
+before a pull request merges.

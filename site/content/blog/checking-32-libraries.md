@@ -3,39 +3,29 @@ title: Checking 32 resilience libraries against their own docs
 date: 2026-11-23
 order: 0
 author: Ritabrata Maiti
-summary: I took the timing, limit and rate promises that 32 open-source libraries make in their docs, modelled the risky ones in Haze and tested every violation on the libraries' latest releases. Most promises held. Seven, in six libraries, didn't.
+summary: I compared the documented behavior of 32 libraries with their implementations. Seven discrepancies in six libraries survived a separate review and package-level checks.
 ---
 # Checking 32 resilience libraries against their own docs
 
-Retry loops, circuit breakers, rate limiters and samplers mostly sit idle. They matter on the bad
-day, when a dependency is failing and everything leans on them doing exactly what their docs say.
-And their docs make precise promises: give up after `maxRetryTime`, let one trial call through,
-keep 10% of traces, keep false positives under 0.01%. Each of those is a statement about every
-possible ordering of events, or about a probability, which a handful of unit tests can't settle.
+Four waits of one, one, two and three seconds take seven seconds. The version of go-retry
+I tested waited one, two, three and five: eleven seconds before the fourth retry. It was an
+unusually easy discrepancy to see. With random delays, the expected and observed behavior
+can both look plausible in a single test.
 
-[Haze](https://github.com/ritabratamaiti/haze-lang) is built for statements like that. You
-describe the code's random choices and the orders its events can happen in, and Haze checks a
-property against all of them, with probabilities computed exactly. I used it on 32 open-source
-libraries.
+I checked timing, capacity and sampling promises in 32 libraries. For each of the seven
+reports below, there is both a [Haze model](https://github.com/ritabratamaiti/haze-lang/tree/main/examples/Found)
+and a check against the package. The version matters: go-retry has since changed the timer.
 
 ## How I went about it
 
-For each library I:
+I started with a statement in a README or API reference that could be wrong. I read the code
+that made the decision, wrote down its possible outcomes, and checked the statement against
+that model. A failed claim wasn't enough to file an issue. The same behavior had to show up
+in the released package.
 
-1. collected the promises its README and API docs make about time, concurrency, limits or rates;
-2. read the code behind each promise and wrote a small Haze model of it, with the promise as a
-   theorem or claim;
-3. when Haze found a violation, wrote a program that uses the latest release of the library to
-   produce the same sequence of events;
-4. had the finding reviewed by a separate pass that tried to show it wasn't a bug, by going
-   through the project's docs, tests, changelog and old issues, comparing the model with the code
-   line by line, rerunning everything on a clean install and checking every figure;
-5. filed an issue with the reproduction, the model and a proposed fix.
-
-The review in step 4 didn't overturn any finding, but it was far from a formality. It corrected
-figures in most of the reports, removed a suggested fix for resilience4j that wouldn't have
-worked, narrowed one failsafe-go claim to the part that isn't debatable, and found a second bug
-path in pybreaker.
+A separate review compared each model with the source, checked old issues and reran the
+examples on a clean install. It corrected figures, dropped a proposed resilience4j fix,
+narrowed the failsafe-go claim and identified a second affected path in pybreaker.
 
 ## Where docs and code disagree
 
@@ -49,18 +39,18 @@ path in pybreaker.
 | retry (npm) | with `randomize`, retry *i* waits `random * minTimeout * factor^i` | the waits are sorted, so with `factor: 1` the first is under 1.1s 65% of the time instead of 10% | [#103](https://github.com/tim-kos/node-retry/issues/103) |
 | [go-retry](https://github.com/sethvargo/go-retry) | `NewFibonacci` waits 1, 1, 2, 3, so 4 retries take at most 7s | it waits 1, 2, 3, 5, so they take 11s | [#54](https://github.com/sethvargo/go-retry/issues/54) |
 
-None of these crashes anything. Each is a gap between what the docs say and what the code does, in
-places where people size timeouts, budgets and capacity from the docs. For go-retry, and for the
-`randomize` case in retry, the right fix may be in the docs rather than the code, and the issues
-say so.
+These are discrepancies in observable behavior, not reports of production outages.
+The go-retry maintainer chose to change the code: [PR #55](https://github.com/sethvargo/go-retry/pull/55)
+shipped in [v0.6.0](https://github.com/sethvargo/go-retry/releases/tag/v0.6.0). The node-retry
+report distinguishes changing the distribution from documenting the one callers already get.
 
 Two of them have longer write-ups:
 [A Bloom filter that can't reach the error rate you ask for](https://haze-lang.pages.dev/blog/bloom-filter-error-rate-floor/)
-and [Three circuit breakers, one bug](https://haze-lang.pages.dev/blog/three-circuit-breakers-one-bug/).
+and [Late results in three circuit breakers](https://haze-lang.pages.dev/blog/three-circuit-breakers-one-bug/).
 
 ## What held up
 
-Most of what I checked was correct, and that's as useful to know:
+The review also produced checks I didn't file:
 
 - **Trace sampling.** The ratio-based samplers in OpenTelemetry's Python, Go, JavaScript, Java,
   .NET, Rust, Ruby, C++ and PHP SDKs, and the collector's probabilistic sampler, keep the fraction
@@ -76,8 +66,8 @@ Most of what I checked was correct, and that's as useful to know:
 - **gobreaker** counts consecutive failures correctly in its rolling window, and it already tags
   each call with a generation number, which is exactly what the other three breakers are missing.
 
-A few more findings aren't in this list yet. Some overlap reports that already exist, and one
-project asks for reports written entirely by hand, so those are still being written up.
+The table covers this first batch only. The [report index](https://github.com/ritabratamaiti/haze-lang/tree/main/examples/Found)
+also includes later checks and links to the corresponding issues.
 
 ## A bug in Haze
 
@@ -99,6 +89,5 @@ cd haze-lang/examples/Found
 haze go_retry.hz
 ```
 
-To model a library of your own, the [documentation](https://haze-lang.pages.dev/docs/) starts with
-a short [first model](https://haze-lang.pages.dev/docs/first-model/), and the
-[issue tracker](https://github.com/ritabratamaiti/haze-lang/issues) is open for questions.
+The rejected claim in `go_retry.hz` describes the earlier release. A newer package on your
+machine should not reproduce that timer sequence.

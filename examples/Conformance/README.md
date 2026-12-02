@@ -1,9 +1,9 @@
 # Checking real code against a Haze model
 
-This example checks a Python payment client against a Haze specification. Haze verifies the
-requirements and emits outcome distributions and test cases as
-[JSON](../../docs/Command-Line.md#json-output). The Python harness drives the client with the
-specified losses and compares its charges and delivery outcomes with the model.
+The payment client retries when it doesn't receive a reply. This test checks that a retry
+after a lost reply won't charge the card twice. Haze supplies expected outcomes and replay
+cases as [JSON](../../docs/Command-Line.md#json-output). The Python harness controls which
+requests and replies get lost and compares the client's results with the model.
 
 The [`payments`](payments) folder contains the [model](payments/payments.hz), the
 [client](payments/payments_client.py), an [exhaustive comparison](payments/test_conformance.py)
@@ -17,31 +17,26 @@ python examples/Conformance/payments/test_conformance.py
 
 ## The idea
 
-You start by writing a model of the component: its state, how it reacts to random events such
-as lost messages, and which rates you only know roughly. A model like this is short enough to
-review the way you'd review a design document.
+There are two separate checks:
 
-Next you write down what the component must guarantee. Safety requirements, such as "never
-charge a customer twice", become theorems, and service levels, such as "at least 99% of
-payments go through", become claims with probability bounds. Haze either proves each theorem or
-shows a run that breaks it, and computes the exact probability behind each claim. Since `haze`
-exits with an error when a requirement fails, you can run it in CI, and a change to the model
-that breaks a guarantee will fail the build.
+1. **Check the policy in the model.** Write down the client's state, how it handles a lost
+   message, and the loss rates it must tolerate. Use a theorem for “charge at most once” and
+   a claim with a probability bound for “acknowledge at least 99% of payments.” A rejected
+   requirement gives `haze` a nonzero exit status, so CI can stop here.
+2. **Check the implementation against the model.** Run the Python client with a scripted
+   network. A client can agree on ordinary deliveries and still charge twice when it retries
+   after a lost reply. The harness must exercise that case and compare the charges.
 
-The model only helps if it matches the code, which is what the conformance test checks. It runs
-the real implementation, compares its behavior with the model, and fails if the two disagree.
-When the design changes, you change the model first, let Haze check the requirements, and then
-change the code until the conformance test passes again.
-
-You need both halves. A model can be proved correct and still not describe the code, and code
-can pass many tests and still fail on a rare path that only an exhaustive check would reach.
+When the design changes, edit the model and rerun its requirements first. Then run the
+conformance test against the changed client. A passing model check says nothing by itself
+about the Python code.
 
 ## The model
 
-[`payments.hz`](payments/payments.hz) describes a client that sends a charge request and, after a
-timeout, tries again, making up to three attempts in all. The server deduplicates requests by idempotency key, so a
-retry never charges the card again. Each request and each reply can be lost, and the loss rate
-is only known roughly, so it's a fuzzy parameter:
+In [`payments.hz`](payments/payments.hz), the client retries after a timeout, up to three
+attempts in total. The server uses an idempotency key to recognize the same payment on a
+retry. Each request and each reply can be lost. Their loss rate is fixed within a run but
+known only roughly, so the model declares it as a fuzzy parameter:
 
 ```haze
 param loss : Num ~= {0.01: 0.6, 0.02: 1, 0.05: 0.5, 0.1: 0.2}
@@ -54,26 +49,29 @@ claim delivered : Client |= after[6] acked with prob >= 0.99
 #eval Client |= after[6] latency
 ```
 
-The `#eval` lines ask Haze for the exact distribution of each outcome, which is what the
-implementation will be compared against.
+`always[6]` checks the charge requirements from the initial state through step 6.
+`after[6] acked` checks whether the client has a reply at step 6. The `#eval` queries give the exact
+distributions for comparison with the implementation, separately for each loss rate.
 
 ## The conformance test
 
-The test first runs `haze --json` on the model and stops if any theorem or claim is rejected,
-since there's no point testing code against a specification that is itself wrong.
+The harness runs `haze --json` on the model. If the checker rejects a theorem or a claim,
+the harness stops before running the implementation.
 
-Then it runs the implementation. The client takes its network as a parameter, so the test can
-decide exactly which messages get lost. It runs the client once for every possible pattern of
-lost messages; a run makes at most six such decisions, so there are only fifteen patterns.
-Because each pattern has an exact probability for a given loss rate, adding them up gives the
-exact distribution of the client's outcomes. The test compares these distributions with the
-model's, as exact fractions, for every loss rate in the model, and it checks the theorems on
-every run as well.
+The client takes a network object as an argument. Whenever it asks that object whether a
+message was lost, the harness tries both answers. It only needs the decisions the client
+actually requests: no reply follows a lost request, and the client stops once a reply arrives.
+With at most six decisions there are 15 complete patterns.
 
-Finally, it makes sure the comparison is sharp enough to matter. It repeats the check on three
-deliberately broken versions of the client (one that retries once too often, one with the wrong
-timeout, and one whose server ignores idempotency keys) and requires each of them to fail. The
-output looks like this:
+At each listed rate, the harness adds the probabilities of patterns with the same outcome.
+It compares the distributions of final status, charges, attempts, and latency with Haze's,
+as exact fractions. It also checks expected latency and tests the safety requirements on
+each run. These comparisons cover the scripted network and listed rates, not arbitrary
+networks or payment services.
+
+As a check on the test itself, the harness substitutes three deliberately broken versions:
+one permits an extra retry, one uses the wrong timeout, and one ignores idempotency keys.
+The harness requires all three to fail conformance:
 
 ```
 2. Comparing the implementation with the model, exactly, for every loss rate
@@ -87,29 +85,24 @@ output looks like this:
 PASS
 ```
 
-Trying every pattern only works when each run makes a handful of random decisions, as it does
-here. Larger code needs a way to choose which patterns to test and to judge results that are
-random. The next section covers both.
+Exhaustive replay is practical here because there are only 15 patterns. If you can't afford
+every pattern, you can select runs by probability and measure what the selection leaves out.
 
 ## Probability-weighted testing
 
-Coverage usually means how much of the code a test suite runs. A suite can run every line and
-still miss the failure that happens most often in production, because it never tried the right
-sequence of events. Probability-weighted testing measures a suite by how much of the system's
-*probable behavior* it covers instead, and it gives every random test a known false-alarm rate.
-
-`#tests` in the model asks Haze for test cases:
+Here coverage means the **sum of the modeled probabilities of the replay cases**, not the
+fraction of Python lines they execute. The model asks for six runs of the charge check and
+three of the acknowledgment check:
 
 ```haze
 #tests[6] Client |= always[6] charges <= 1
 #tests[3] Client |= after[6] acked
 ```
 
-Haze lists the runs of the model from the most likely to the least likely, which it can do
-exactly, with the random decisions behind each run and the state it ends in. The six most likely
-runs of this client cover 99.96% of the probability. When the property can fail, Haze adds the
-most likely failing runs as well, however rare they are. Naming each random decision with `let`
-(`let request_lost := flip(loss)`) makes the runs readable:
+Haze lists runs in decreasing probability at `loss = 0.02`, the best-supported rate. The six
+most likely runs of the first query cover about 99.96% of the probability at that rate.
+The acknowledgment query adds failing runs. Each run names the random decisions
+(`let request_lost := flip(loss)`, for example) and gives the final state:
 
 ```
 run 3 · probability ≈0.018824 · cumulative ≈0.998432 · passes
@@ -118,14 +111,15 @@ run 3 · probability ≈0.018824 · cumulative ≈0.998432 · passes
   state: phase = Done, attempts = 2, charges = 1, acked = true, latency = 1080
 ```
 
-[`test_weighted.py`](payments/test_weighted.py) reads these runs from `haze --json` and replays
-each one against the real client, with a network that loses exactly the messages the run says.
-The client must end in the state the model predicts.
+[`test_weighted.py`](payments/test_weighted.py) reads `haze --json` and replays each distinct
+run against the Python client. In run 3, the first request arrives but its reply doesn't.
+Both messages arrive on the retry. The client should finish with two attempts, one charge,
+and 1080 ms of latency. The harness checks the final state and whether the client used
+exactly the scripted decisions.
 
-Some properties fail by design some of the time. A payment gives up when three messages in a row
-are lost, so a test that runs the real client against a random network can fail even when the
-client is correct. Instead of retrying such a test until it passes, Haze works out its flake
-rate and sizes it:
+A matching client can still end a payment without an acknowledgment if a request or reply
+is lost on each of its three attempts. For independent runs with random losses, the test
+therefore counts failed payments rather than requiring every payment to succeed:
 
 ```
 statistical test at loss = 0.1: a run of code that matches the model fails this property with
@@ -134,12 +128,15 @@ matches the model then fails the test with probability ≈8.10684e-7, and code t
 often is caught with probability ≈0.990011
 ```
 
-Haze picks the smallest number of runs that keeps false alarms below one in a million and still
-catches code that fails twice as often with probability 0.99, and the fewest failures to allow
-for that. It uses the possible parameter values under which the property fails most often.
+This plan uses the highest failure rate among the listed assignments, at `loss = 0.1`, not
+the 2% rate used for replay. The request and its reply both arrive with probability 0.9².
+The chance of going three attempts without an acknowledgment is (1 − 0.9²)³ = 0.006859.
+Haze sizes the run count and failure allowance to keep the false-alarm probability at
+most one in a million and to detect twice that failure rate with probability at least 0.99.
+For this example, 114 failed payments in 10,214 runs would fail the test; 113 would pass.
 
-The script runs both kinds of test against the client and four broken versions, and reports the
-probability of the behavior on which each broken version was caught:
+The script runs the replay and statistical checks on the client and four broken versions.
+If replay catches a difference, the report gives the run's modeled probability:
 
 ```
 1. Replaying the 9 runs that Haze generated
@@ -155,8 +152,9 @@ probability of the behavior on which each broken version was caught:
 PASS
 ```
 
-The client that retries once too often behaves differently only after three lost messages, so
-none of the likely runs catch it. The failing runs that `#tests` adds do.
+The extra-retry version differs only after three attempts without an acknowledgment.
+The six most likely runs miss it. One of the failing delivery runs asks the Python client
+to stop after the third attempt, but that client asks the network for another decision.
 
 Run it from the repository root after `lake build`:
 
@@ -166,10 +164,11 @@ python examples/Conformance/payments/test_weighted.py
 
 ## Using this with your own code
 
-The first step is to make the sources of failure in your code injectable: the network, the
-clock, the random number generator. That's good practice anyway, and it's what makes exhaustive
-or seeded testing possible. Keep the model focused on the decisions that matter for your
-requirements; a model of a retry policy needs to know whether each request got through, not
-what was in it. Use a fuzzy parameter for any rate you don't know precisely, so that the
-conformance test checks the code at every possible value. And keep the model next to the
-code, so that changes to both are reviewed in the same pull request and checked by the same CI.
+Give the test control of the network, clock, or random number generator your component uses.
+A script of decisions lets you replay a particular run; a seeded generator lets you repeat a
+statistical test.
+
+Model the information your requirement reads. For a retry policy, whether a request arrived
+can matter even when its payload doesn't. If the loss rate is fixed but uncertain, list the
+rates you want the harness to check as a fuzzy parameter. Keep the model next to the code
+and run both checks in CI so a policy change and its tests can be reviewed together.

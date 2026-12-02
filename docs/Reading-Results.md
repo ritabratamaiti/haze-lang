@@ -1,9 +1,8 @@
 # Reading results
 
-Haze prints one message for each declaration it checks. A result has a probability or a pair of
-bounds, a word that describes it, and for claims and theorems, a verdict and sometimes a
-counterexample. The sections below go through each part, with output from the examples in the
-repository.
+When a check fails, start with the source location and the verdict. The probability or bounds
+tell you how close the model came to the requirement. If Haze found a counterexample, the
+lines below the verdict identify one way the property can fail.
 
 ## Messages
 
@@ -13,40 +12,41 @@ Every message starts with a location and a severity:
 client.hz:16:1: info: theorem at_most_three
 ```
 
-The location is the file, line and column of the declaration. The severity is `info` for results
-and accepted declarations, and `error` for rejected declarations and mistakes in the file. Haze
-carries on after an error, so one rejected theorem doesn't hide the results after it. `haze`
-exits with status 1 if there was any error, and 0 otherwise.
+Here `16:1` means line 16, column 1 of `client.hz`. `info` marks a result or accepted
+declaration; `error` marks a rejected declaration or a mistake in the source. A rejected
+theorem doesn't stop Haze from checking later declarations. The process exits with status 1
+if a file has errors, 0 if all files pass, or 2 for invalid arguments or an unreadable file.
 
 ## Probabilities, belief and plausibility
 
-When a result doesn't depend on any fuzzy parameter, Haze prints a single probability:
+When the lower and upper bounds agree, Haze prints one probability:
 
 ```
   probability 0.999
 ```
 
-When it does, Haze prints two numbers:
+When they differ, the report shows both ends of the interval:
 
 ```
   belief 0.9969 · plausibility 0.999438 (=15991/16000)
 ```
 
-The *belief* is how strongly what you know guarantees the property, and the *plausibility* is
-how strongly it allows it. The belief is never larger than the plausibility. When they're equal,
-Haze prints a single probability again. [Fuzzy parameters](Fuzzy-Parameters.md) explains how
-they're computed.
+The lower bound is the *belief*; the upper bound is the *plausibility*. For example, the
+result above meets a minimum of 0.99 because its belief is 0.9969. With fuzzy parameters,
+Haze computes both bounds from the per-assignment results and their possibilities.
+[Fuzzy parameters](Fuzzy-Parameters.md) shows why the bounds need not be the lowest and
+highest probabilities in the table.
 
-The two numbers can also differ without fuzzy parameters, when some outcomes are unknown. That
-happens when a recursive function runs out of fuel (`--fuel`), or when an unbounded property
-stops exploring at its limit. An unknown outcome counts against the belief and for the
-plausibility, so the true probability is always between the two.
+An interval doesn't necessarily mean a parameter is fuzzy. A call can run out of fuel
+(`--fuel`), or an unbounded check can reach its exploration budget. Haze counts unknown
+behavior against the lower bound and in favor of the upper bound. An unbounded check can
+also return certified bounds for a large component.
 
 ## Exact numbers
 
-All numbers in results are exact. A number with a short decimal expansion is printed as it is.
-A longer one is rounded, marked with `≈`, and followed by the exact fraction when the fraction is
-short:
+Haze compares exact rationals, even when it rounds the text it prints. Integers and decimals
+of up to six places print exactly. For longer expansions, look for `≈` or a fraction in
+parentheses:
 
 ```
   probability 0.666667 (=2/3)
@@ -54,12 +54,14 @@ short:
   belief ≈0.998319 · plausibility ≈0.99997
 ```
 
-Numbers below 0.001 are written in scientific notation, as in `≈1.37018e-8 (=1/72982849)`. In
-`--json` output every number is an exact fraction, written as a string such as `"244/495"`.
+For rounded numbers with magnitude below 0.001, Haze uses scientific notation, as in
+`≈1.37018e-8 (=1/72982849)`. To read model probabilities or interval endpoints without
+display rounding, use `--json`: a string such as `"244/495"` gives the fraction directly.
 
 ## Claims and theorems
 
-A claim or theorem prints its result, a word describing it, a line of statistics, and a verdict:
+The number describes the property. The verdict compares that number with what you asked Haze
+to establish. Here a `graded` result still passes the claim:
 
 ```
 client.hz:15:1: info: claim usually_succeeds
@@ -68,7 +70,7 @@ client.hz:15:1: info: claim usually_succeeds
   bound holds: belief ≥ 0.999
 ```
 
-The word after the result is one of these:
+The label beside the number describes the result before any threshold comparison:
 
 | Word | Meaning |
 |---|---|
@@ -78,11 +80,11 @@ The word after the result is one of these:
 | `fails with certainty` | The plausibility is 0, for a property that involves chance or fuzzy parameters. |
 | `graded` | Anything in between. |
 
-The statistics line gives the property's grade (see [Types and grades](Language-Reference.md#types-and-grades)),
-how many combinations of fuzzy parameter values Haze checked, and the size of the problem: the
-largest number of states it tracked at one step, or for a property without a bound, the number
-of reachable states. The state count only includes the variables the property can depend on,
-which is why it's sometimes smaller than you'd expect.
+The next line gives the property's [grade](Language-Reference.md#types-and-grades) and the
+number of parameter assignments checked. `states/step` is the peak number of distinct
+configurations tracked at one step; `reachable states` is the count found by an unbounded
+check. Neither is a count of complete runs. Distinct runs can reach the same configuration,
+and variables that can't affect this property don't distinguish configurations.
 
 The verdict says whether the declaration was accepted:
 
@@ -95,7 +97,8 @@ The verdict says whether the declaration was accepted:
 | `bound holds: plausibility ≤ q` | A `with prob <= q` bound, when the plausibility is at most `q`. |
 | `bound fails: plausibility … > q` | The same bound, when the plausibility is above `q`. |
 
-A claim without a bound is always accepted. It only reports the result.
+A claim without a bound reports the result but imposes no threshold. A low probability on
+its own doesn't reject the declaration.
 
 ## Results by parameter value
 
@@ -109,9 +112,12 @@ values, with its possibility `π`:
     fail = 0.2   π 0.3     0.992
 ```
 
-With more than six combinations, Haze prints a summary instead. It shows the combinations with the
-lowest and highest results and the most possible one, and then varies each parameter on its own,
-keeping the others at their most possible values:
+In the last row, `π 0.3` is the possibility of the rate `fail = 0.2`. The probability of
+success *at that rate* is 0.992.
+
+With more than six combinations, Haze summarizes the lowest and highest results and a
+best-supported assignment. It then varies one parameter at a time while holding the others
+at that assignment:
 
 ```
   by fuzzy parameter (π = possibility), 9 assignments:
@@ -123,14 +129,14 @@ keeping the others at their most possible values:
     a2: 0.4 → 0.08, 0.5 → 0.1, 0.6 → 0.12  (range 0.04)
 ```
 
-The parameters are listed in order of how much they move the result. Here `a1` matters more than
-`a2`, so a better estimate of `a1` would narrow the answer the most. Parameters the property
-can't depend on are left out.
+Varying `a1` here moves the result from 0.05 to 0.15, a range of 0.1. The range for `a2` is
+0.04, so `a1` appears first. That's a comparison at the displayed settings, not a ranking for
+every combination. Haze leaves out parameters that can't affect the check.
 
 ## Counterexamples
 
-When a theorem or a `with prob >=` bound is rejected, Haze shows an example of the property
-failing:
+For a rejected theorem or `with prob >=` claim, look for a run where the property falls
+short. Here a second charge breaks the theorem at step 3:
 
 ```
 payments_retry.hz:97:1: error: theorem naive_single_charge
@@ -140,16 +146,16 @@ payments_retry.hz:97:1: error: theorem naive_single_charge
     state: phase = Waiting, attempts = 2, charges = 2
 ```
 
-The step is the first one at which the property fails on this run. The *path mass* is the
-probability of the run up to that step. The *degree* is how true the property is on the run: 0
-for a true-or-false property that fails, or a number between 0 and 1 for a fuzzy property. For
-an `eventually` property, the degree is replaced by "never reached on this path". The lines below
-give the values of the fuzzy parameters, the random inputs, and the state. Variables that can't
-affect the property are left out.
+The *path mass* is the probability mass leading to the reported failure at that step, not
+the probability of all failures. The *degree* is 0 for a false Boolean property; for a fuzzy
+property it can lie between 0 and 1. An `eventually` counterexample instead says “never
+reached on this path.” The remaining lines identify the relevant parameter values, random
+inputs, and system state. Variables that can't affect the property aren't shown.
 
-Haze picks the example from a parameter value that breaks the bound, so the example is relevant
-to the failure. It's one run among possibly many. It isn't necessarily the most likely failing
-run; `#tests` lists those in order.
+For a failed bound, Haze looks in an assignment whose result breaks that bound. The first
+witness it finds needn't be the most likely; use `#tests` to list likely failures on a
+bounded property. A rejection can also mean the checker couldn't establish the requirement,
+for example because a path is unknown. In that case there may be no witness.
 
 For a property with `forall` at the front, a further line gives values that make the property
 false:
@@ -158,8 +164,8 @@ false:
     falsified by x = 7
 ```
 
-When a `with prob <=` bound fails, the bound was meant to rule something out, so Haze shows a
-run where it happens instead:
+For a rejected `with prob <=` claim, the useful example goes the other way: a run where the
+event *happens*. In this example the allowed maximum is 0.5:
 
 ```
   bound fails: plausibility 1 > 0.5
@@ -180,16 +186,17 @@ two notes:
   components with more than 120 states were solved in floating point, and their bounds checked in exact arithmetic
 ```
 
-The first means the system had more reachable states than the limit, so the result is an
-interval that contains the true value. Raising the limit narrows it when the unexplored states
-are unlikely to be reached, as in a queue that's usually short. It can't help when they are
-likely, as in a random walk that drifts away.
+The first note means the checker stopped before expanding every state. Raising `explore` or
+`--states` can tighten the interval if less probability reaches the new frontier. That often
+helps for a queue that usually stays short. A random walk that drifts away may keep reaching
+the frontier even when you move it farther out.
 
-The second identifies a component that crossed the 120-state threshold for the certified
-solver. Floating point proposes lower and upper bounds; rational arithmetic checks them. The
-reported interval contains the true value.
+The second note is about the solver, not the exploration budget. For a strongly connected
+group of more than 120 states, Haze proposes lower and upper bounds in floating point and
+checks the inequalities in rational arithmetic. The interval encloses the answer.
 
-An expected number of steps can be infinite:
+If a run has positive probability of *never* reaching the condition, `steps until` has
+infinite expectation. That's different from not knowing the answer because of a limit:
 
 ```
   expected steps ∞
@@ -198,8 +205,9 @@ An expected number of steps can be infinite:
 
 ## Tests
 
-`#tests` output is described in [Probability-weighted tests](Language-Reference.md#probability-weighted-tests),
-and [Testing real code](../examples/Conformance/README.md) shows how to use it.
+For `#tests`, the cumulative probability tells you how much of the model's behavior the
+listed suite covers. It isn't a line-coverage percentage. See [Probability-weighted tests](Language-Reference.md#probability-weighted-tests)
+for the fields and [Testing real code](../examples/Conformance/README.md) for a replay harness.
 
 ## Machine-readable output
 

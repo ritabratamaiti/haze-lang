@@ -82,7 +82,7 @@ function branchTable(branches: any[], cell: (b: any) => Child): HTMLElement | nu
       h("td", {}, cell(b)));
   });
   return h("details", { class: "branches", open: branches.length <= 6 ? "" : undefined },
-    h("summary", {}, `by fuzzy parameter · ${branches.length} assignments${branches.length > 12 ? " (first 12 shown)" : ""}`),
+    h("summary", {}, `Results for ${branches.length} parameter settings${branches.length > 12 ? " (first 12 shown)" : ""}`),
     h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "parameters"), h("th", {}, "π"), h("th", {}, "result"))), h("tbody", {}, ...rows)));
 }
 
@@ -168,7 +168,7 @@ function tests(r: Record_): HTMLElement {
           h("div", { class: "label" }, "statistical test"),
           h("div", {}, `Run the real code ${st.runs.toLocaleString()} times, allow ${st.allowed_failures} failures.`),
           h("div", { class: "muted" }, `False alarm ${fmtNum(Number(st.false_alarm))}; code that fails twice as often is caught ${fmtNum(Number(st.power) * 100)}% of the time.`))
-          : h("div", { class: "stat" }, h("div", { class: "label" }, "statistical test"), h("div", {}, "The property never fails, so one run is a deterministic test.")))),
+          : h("div", { class: "stat" }, "No statistical test specified for this property."))),
     h("div", { class: "runs" }, ...r.runs.slice(0, 12).map((x: any, i: number) => testRun(x, i))));
 }
 
@@ -216,14 +216,15 @@ export function card(r: Record_, onLine?: (line: number) => void): HTMLElement {
       h("span", { class: "kind" }, label),
       h("code", { class: "rec-title" }, r.severity === "error" && !r.kind ? firstLine(r) : title),
       st.text ? h("span", { class: `pill ${st.cls}` }, st.text) : null,
-      h("button", { class: "loc", title: "show in the editor", onclick: () => onLine?.(r.line) }, `line ${r.line}`)),
+      onLine ? h("button", { class: "loc", title: "Go to this line in the editor", onclick: () => onLine(r.line) }, `line ${r.line}`)
+        : h("span", { class: "loc" }, `line ${r.line}`)),
     h("div", { class: "rec-body" }, ...body(r)));
 }
 
 /** Renders all records, most important first: errors and rejected results, then the rest. */
 export function renderRecords(el: HTMLElement, records: Record_[], onLine?: (line: number) => void) {
   el.replaceChildren(...(records.length ? records.map((r) => card(r, onLine))
-    : [h("div", { class: "muted empty" }, "Nothing to report yet. Add a claim, a theorem or a query such as #prob.")]));
+    : [h("div", { class: "muted empty" }, "No results. Add a query such as #prob, or a claim to check.")]));
 }
 
 /** The plain-text output, exactly as the `haze` command prints it. */

@@ -1,36 +1,37 @@
 # Checking Haze against PRISM and Storm
 
-Haze matched the exact reference results on 26 properties across 13 discrete-time model
-instances from [PRISM](https://www.prismmodelchecker.org/). In 21 cases it returned the same
-fraction. In the other five it returned certified intervals containing the reference value,
-each narrower than 10⁻¹¹ relative to that value. The comparison uses the exact engines of
-[Storm](https://www.stormchecker.org/) and PRISM, as described below.
+Across 13 discrete-time model instances from [PRISM](https://www.prismmodelchecker.org/),
+Haze returned the exact reference fraction for 21 of 26 properties. For the other five, it
+returned certified intervals that enclosed the reference value. Each interval's width was
+less than 10⁻¹¹ times that value. The reference fractions come from the exact engines of
+[Storm](https://www.stormchecker.org/) and PRISM.
 
 ## The models
 
-The models are PRISM's own examples, translated by
-[`bench/prism/gen.py`](../bench/prism/gen.py). The translations are in
-[`bench/prism/models`](../bench/prism/models).
+[`bench/prism/gen.py`](../bench/prism/gen.py) translates three families of PRISM examples.
+The [generated Haze models](../bench/prism/models) include the two queries for each instance:
 
 - **Knuth and Yao's die** (`simple/dice`): the probability of rolling a 6, and the expected
   number of coin flips per roll.
-- **Herman's self-stabilizing ring** (`dtmcs/herman`) with 3 to 9 processes: the probability of
-  reaching a stable state within 10 steps, and the expected number of steps to get there. PRISM's
-  model starts in every state at once; all the tools were given the state where every process
-  holds a token instead.
+- **Herman's self-stabilizing ring** (`dtmcs/herman`), with 3, 5, 7, or 9 processes: the
+  probability of reaching a stable state within 10 steps and the expected number of steps to
+  stabilize. PRISM's example allows any initial state. For this comparison, all three tools
+  start in the same state, with every process holding a token.
 - **Itai and Rodeh's synchronous leader election** (`dtmcs/leader_sync`) with 3 to 6 processes,
-  each choosing from 2 or 4 values: the probability of electing a leader in the first round, and
-  the expected number of rounds. The Haze model follows PRISM's step for step, with a pick, N - 1
-  reads and a decision in each round.
+  each choosing from 2 or 4 values: the probability of electing a leader in the first round and
+  the expected number of rounds until election. A round in both models takes one pick,
+  N − 1 reads, and one decision.
 
-The tools were Haze 0.1.0, PRISM 4.11 with its default engine and with `-exact`, and Storm 2.0.0
-with its default engine and with `--exact`.
+The runs used Haze 0.1.0, PRISM 4.11 (default and `-exact`), and Storm 2.0.0 (default and
+`--exact`).
 
 ## Results
 
-The exact value is Storm's `--exact` result, or PRISM's `-exact` result where Storm's isn't
-available. The error columns give the relative difference between it and the default engines of
-PRISM and Storm.
+The **Exact value** column uses Storm's `--exact` result where available and PRISM's `-exact`
+result otherwise. **(same)** means the fractions agree, even where the table abbreviates a long
+fraction with `≈`. A **certified to ±** entry gives a midpoint and a half-width relative
+to that midpoint, both rounded for display. The two error columns compare each tool's printed
+default-mode answer with the exact reference.
 
 | Model | Property | Exact value | Haze | PRISM error | Storm error |
 |---|---|---|---|---|---|
@@ -61,17 +62,17 @@ PRISM and Storm.
 | Leader election N = 6, K = 4 | leader in the first round | 429/512 | 429/512 (same) | 0 | 0 |
 | Leader election N = 6, K = 4 | expected rounds | 512/429 | 1.193473193, certified to ±4e-13 | 8e-08 | 4e-10 |
 
-The five intervals come from unbounded expected-time queries on Herman's nine-process ring and
-the larger leader elections. When a strongly connected component has more than 120 states, Haze
-uses floating point to propose bounds and checks them in rational arithmetic. For example, the
-six-process leader election with four values takes exactly 512/429 rounds in expectation; the
-last row shows Haze's interval around that value.
+All five intervals are for unbounded expected times: one on Herman's nine-process ring and
+four on the larger leader elections. Those checks include strongly connected components with
+more than 120 states. Haze uses floating point to propose bounds for those components, then
+checks the bounds with rational arithmetic. For example, the exact expectation in the last
+row is 512/429 rounds. Haze enclosed that fraction; it didn't return the fraction itself.
 
-The error columns compare *printed default-mode answers* with the exact reference, so both
-solver settings and output precision matter. PRISM 4.11 uses a default relative convergence
-tolerance of 10⁻⁶; this is a stopping criterion, not a guarantee of relative error. Storm 2.0.0
-prints ten significant digits by default. PRISM's `-exact` engine in this benchmark does not
-handle step-bounded properties such as `F<=10`.
+Read the errors as relative differences in the printed numbers. PRISM 4.11's default relative
+convergence tolerance of 10⁻⁶ tells the solver when to stop; it doesn't guarantee that
+relative error. Storm 2.0.0 prints ten significant digits by default, so rounding can affect
+its column. PRISM's `-exact` engine in this benchmark doesn't handle step-bounded properties
+such as `F<=10`.
 
 These runs compare numerical answers, not throughput, memory use or maximum model size. The
 [language reference](Language-Reference.md#limits) gives Haze's exploration budgets;
@@ -79,7 +80,9 @@ These runs compare numerical answers, not throughput, memory use or maximum mode
 
 ## Reproducing
 
-On Linux, with Java for PRISM and Docker for Storm:
+Run these commands from the repository root on Linux. You'll need the Haze binary, an
+unpacked PRISM 4.11 distribution and Java to run it, and Docker for Storm. The container
+mounts the benchmark's work directory at `/work`:
 
 ```sh
 python3 bench/prism/gen.py
@@ -88,5 +91,6 @@ python3 bench/prism/run.py path/to/haze path/to/prism-4.11-linux64-x86 --storm s
 python3 bench/prism/summarize.py
 ```
 
-`run.py` writes [`bench/prism/results.json`](../bench/prism/results.json), the raw results behind
-the table.
+The Docker command uses the `stable` tag. Check the image version if you need the same
+Storm 2.0.0 run. `run.py` writes [`bench/prism/results.json`](../bench/prism/results.json),
+including Haze's unrounded rational endpoints. `summarize.py` reads that file and prints the table.

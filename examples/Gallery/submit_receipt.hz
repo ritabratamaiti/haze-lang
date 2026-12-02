@@ -6,10 +6,10 @@ I'd clicked Save once, got a network error, and tried again. Then I checked
 the server. It had saved "Release checklist" both times. On a fresh run I
 got the same two messages, but this time the second click really was necessary.
 
-Run `haze submit_receipt.hz` locally, or edit the blocks on this page.
-To repeat the browser experiment, run `python submit_receipt.py after` and
-open the address it prints. Click Save twice. Restart with `before` to drop
-the first write, or with `after --keyed` to recognize the retry.
+Run `haze submit_receipt.hz` for the model. For the browser experiment,
+run `python submit_receipt.py after`, open its local address and click Save
+twice. Restart with `before` to lose the first write, or `after --keyed`
+to have the server recognize the second request.
 -/
 
 /-
@@ -59,10 +59,10 @@ def exactly_one(p : Num) : Bool := copies(flip(p)) == 1
 /-
 ## Retrying nine times out of ten
 
-I changed the retry rate to 90%. If the first write never happened, the
-handler now saves the draft nine times out of ten. But consider the other
-run. The first click *did* save the draft, and now the handler duplicates
-it nine times out of ten.
+I changed the retry rate to 90%. When the server had missed the first
+write, that left one draft nine times out of ten. When the draft was already
+there, the same retry made a duplicate nine times out of ten. Nothing in
+the browser's error distinguished those two situations.
 
 You can change `0.9` to `0.8` below. The chance of a single draft goes up
 in one run by exactly as much as it goes down in the other.
@@ -105,11 +105,11 @@ the keys in Python, a restart between clicks would preserve the first
 draft and forget its key. I'd want to commit the two together and keep
 the key for as long as the client can retry.
 
-Of course, I could also promise never to save two copies by never saving
-anything. So alongside `always rows <= 1` I checked whether the server
-had *at least one* draft after two retries. This time the client sends
-both. Each has an independent 90% chance of arriving. Change
-`retry_delivery` to `0.5` to check a worse connection.
+A server that discards every POST also satisfies `always rows <= 1`.
+I wanted a second check: had it saved *at least one* draft after two
+retries? In this version the client sends both. Each has an independent
+90% chance of arriving. Set `retry_delivery` to `0.5` to see what the
+same policy does on a worse connection.
 
 <!-- run -->
 

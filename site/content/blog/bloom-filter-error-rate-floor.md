@@ -3,16 +3,15 @@ title: A Bloom filter that can't reach the error rate you ask for
 date: 2026-11-23
 order: 2
 author: Ritabrata Maiti
-summary: The partitioned filter in the npm package bloom-filters derives every slice's bit from the same two hashes. Two strings that share those hashes share all their bits, which puts a floor of about 0.5/n under the false positive rate, whatever rate you ask for.
+summary: At 1,000 items the filter was sized for one false positive per 10,000 lookups. The measured rate was 6.4 per 10,000. The difference comes from how the slices share two hashes.
 ---
 # A Bloom filter that can't reach the error rate you ask for
 
-You size a Bloom filter by saying how many items it will hold and how often you can tolerate a
-false "yes". [bloom-filters](https://github.com/Callidon/bloom-filters), a JavaScript library
-of probabilistic data structures, does the sizing for you in `PartitionedBloomFilter.create(n, errorRate)`. It
-picks the right sizes, but below an error rate of about `0.5 / n` the filter stops getting better,
-however small a rate you ask for. With 1,000 items and a requested rate of 1 in 10,000, I measured
-6.4 in 10,000. It's reported as
+I asked [bloom-filters](https://github.com/Callidon/bloom-filters) for a filter that would
+hold 1,000 items and return a false “present” about once in 10,000 lookups. On version 3.0.4
+I measured 6.4 in 10,000. `PartitionedBloomFilter.create(n, errorRate)` allocated enough bits
+for the usual calculation. The calculation assumed more independence than the bit positions had.
+I filed
 [bloom-filters#133](https://github.com/Callidon/bloom-filters/issues/133).
 
 ## How the filter is laid out
@@ -82,19 +81,10 @@ passes.
 
 ## A pair of strings
 
-If a match on two residues is enough, pairs of colliding strings should be easy to find. They
-are. On bloom-filters 3.0.4:
-
-```js
-const { PartitionedBloomFilter } = require('bloom-filters')
-const f = PartitionedBloomFilter.create(1000, 0.0001) // 14 slices of 1370 bits
-f.add('user-2476')
-console.log(f.has('user-2825')) // true
-```
-
-`'user-2476'` and `'user-2825'` set the same 14 bits. With independent slices, the chance of that
-would be `(1/1370)^14`. Counting up through `'user-0'`, `'user-1'` and so on, 1,000 such pairs turn
-up within about 61,000 strings.
+In the package test, two different strings selected the same 14 positions. Adding the first
+made the filter report the second as present. That observation alone doesn't establish a rate:
+even independent slices sometimes collide. The frequency over millions of lookups is the
+more useful comparison.
 
 ## Measured rates
 
@@ -113,8 +103,8 @@ rate below that can't be met. Measured on 3.0.4, with 4 to 40 million lookups pe
 
 "Predicted" uses the package's index formula with random hashes. It agrees with the measurements
 to within their confidence intervals, while the textbook rate is far off in the first five rows.
-When the requested rate is well above `0.5 / n`, as with 1% or with 100,000 items, the effect is
-small, which may be why nobody had reported it. `ScalableBloomFilter` grows by adding partitioned
+When the requested rate is well above `0.5 / n`, as with 1% or with 100,000 items, the difference
+is small. `ScalableBloomFilter` grows by adding partitioned
 filters, so it has the same floor.
 
 ## Fixing it

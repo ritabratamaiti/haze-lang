@@ -1,4 +1,3 @@
-// Behavior shared by every page: copy buttons, install tabs, and reading the page's data.
 export function root(): string {
   return document.querySelector<HTMLMetaElement>('meta[name="root"]')?.content ?? "./";
 }
@@ -8,43 +7,39 @@ export function pageData<T>(): T {
   return el ? JSON.parse(el.textContent || "{}") : ({} as T);
 }
 
-function setupCopy() {
-  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
-    btn.addEventListener("click", async () => {
-      const target = document.getElementById(btn.dataset.copy!);
-      await navigator.clipboard?.writeText(target?.textContent?.trim() ?? "").catch(() => {});
-      const old = btn.textContent;
-      btn.textContent = "Copied";
-      setTimeout(() => (btn.textContent = old), 1200);
-    });
-  }
-}
-
-function setupTabs() {
-  for (const group of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
-    const tabs = [...group.querySelectorAll<HTMLButtonElement>("[role=tab]")];
-    const panels = tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")!)!);
-    tabs.forEach((t, i) => t.addEventListener("click", () => {
-      tabs.forEach((u, j) => {
-        u.setAttribute("aria-selected", String(i === j));
-        u.classList.toggle("active", i === j);
-        panels[j].hidden = i !== j;
-      });
-    }));
-  }
-}
-
-function setupNav() {
-  const btn = document.querySelector<HTMLButtonElement>(".nav-toggle");
-  btn?.addEventListener("click", () => {
-    const open = document.body.classList.toggle("nav-open");
-    btn.setAttribute("aria-expanded", String(open));
-  });
-}
-
 export function common() {
   document.documentElement.classList.add("js");
-  setupCopy();
-  setupTabs();
-  setupNav();
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+    const label = btn.textContent;
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById(btn.dataset.copy!)!.textContent!.trim());
+        btn.textContent = "Copied";
+      } catch {
+        btn.textContent = "Select the text to copy";
+      }
+      setTimeout(() => { btn.textContent = label; }, 1800);
+    });
+  }
+  for (const group of document.querySelectorAll("[data-tabs]")) {
+    const buttons = Array.from(group.querySelectorAll<HTMLButtonElement>("button[aria-controls]"));
+    function choose(i: number) {
+      buttons.forEach((b, j) => {
+        b.classList.toggle("active", i === j);
+        b.setAttribute("aria-pressed", String(i === j));
+        document.getElementById(b.getAttribute("aria-controls")!)!.hidden = i !== j;
+      });
+    }
+    buttons.forEach((b, i) => b.addEventListener("click", () => choose(i)));
+    choose(0);
+  }
+  const menu = document.querySelector<HTMLButtonElement>(".nav-toggle");
+  const open = (value: boolean) => {
+    document.body.classList.toggle("nav-open", value);
+    menu?.setAttribute("aria-expanded", String(value));
+  };
+  menu?.addEventListener("click", () => open(!document.body.classList.contains("nav-open")));
+  addEventListener("keydown", e => {
+    if (e.key === "Escape" && document.body.classList.contains("nav-open")) { open(false); menu?.focus(); }
+  });
 }

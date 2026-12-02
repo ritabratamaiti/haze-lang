@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+One payment. Three attempts. A request or its reply can be lost.
+
+00:00:04.000 --> 00:00:07.520
+The first charge succeeds. The missing reply makes the client retry.
+
+00:00:07.520 --> 00:00:10.920
+At 10% loss per message, 9.72% of modeled payments are charged twice or more.
+
+00:00:10.920 --> 00:00:14.960
+Reuse the original payment key. The server counts just one charge.
+
+00:00:14.960 --> 00:00:19.080
+Open the same model in the playground. The keyed version returns zero.
+
+00:00:19.080 --> 00:00:22.400
+Change the argument to false and check the unkeyed client again.
+
+00:00:22.400 --> 00:00:28.400
+0.0972 is exactly 243/2500. The same source runs with haze --json.

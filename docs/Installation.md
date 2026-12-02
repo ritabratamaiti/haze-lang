@@ -1,14 +1,14 @@
 # Installation
 
-Most people install a prebuilt binary with a one-line script. Haze can also be built from source
-with Lean's toolchain, or run from Docker. To try the language first, the
-[playground](https://haze-lang.pages.dev/play/) runs it in your browser.
+Install a release binary to run `haze` on local files or in CI. You can also build the checker
+with Lean's toolchain, run it in Docker, or try a model in the
+[playground](https://haze-lang.pages.dev/play/) without installing anything.
 
 ## Prebuilt binaries
 
-Releases include binaries for Linux on x86-64, macOS on Apple silicon, and Windows on x86-64. The
-install scripts download the latest release, check it against the release's `SHA256SUMS` file, and
-refuse to install it if the checksum doesn't match.
+Releases include binaries for x86-64 Linux, Apple silicon macOS, and x86-64 Windows. The
+install scripts download the latest release by default. Before installing a download, the
+script compares the archive's checksum with `SHA256SUMS` from that release and stops if they differ.
 
 On Linux and macOS:
 
@@ -16,7 +16,8 @@ On Linux and macOS:
 curl -sSfL https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.sh | sh
 ```
 
-This puts `haze` in `~/.local/bin`, and tells you if that directory isn't on your `PATH`.
+The script installs `haze` in `~/.local/bin`. If it reports that the directory isn't on
+`PATH`, add it before running `haze` by name.
 
 On Windows, in PowerShell:
 
@@ -24,50 +25,50 @@ On Windows, in PowerShell:
 irm https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.ps1 | iex
 ```
 
-This puts `haze.exe` in `%LOCALAPPDATA%\Programs\haze` and adds that directory to your user
-`PATH`. Open a new terminal afterwards so that the change takes effect.
+The script installs `haze.exe` in `%LOCALAPPDATA%\Programs\haze` and adds that directory to
+your user `PATH`. Open a new terminal to use the updated path.
 
-Check that it worked:
+Print the installed version:
 
 ```sh
 haze --version
 ```
 
-The scripts read a few environment variables:
+To select a release, installation directory, or source, set these variables before running the script:
 
 | Variable | Effect |
 |---|---|
 | `HAZE_VERSION` | The release to install, such as `v0.1.0`. The default is the latest release. |
 | `HAZE_INSTALL_DIR` | Where to put the `haze` command. |
 | `HAZE_FROM_SOURCE` | Set to `1` to build Haze from source instead of downloading a binary. |
-| `HAZE_ARCHIVE` | Install from a release archive you have already downloaded. |
+| `HAZE_ARCHIVE` | Install from a release archive you have already downloaded. Check that copy against the release's `SHA256SUMS` yourself. |
 | `HAZE_SOURCE_DIR` | Build from a local checkout of the repository. |
 
-You can also download an archive yourself from the
-[releases page](https://github.com/ritabratamaiti/haze-lang/releases). Each archive contains the
-`haze` binary and the examples, so `haze examples/payments_retry.hz` works straight away.
+For a manual install, download the archive for your platform from the
+[releases page](https://github.com/ritabratamaiti/haze-lang/releases). Check its checksum and
+extract it. The archive contains both the binary and the examples. With `haze` on `PATH`, run
+`haze examples/payments_retry.hz` from the extracted directory.
 
-The binaries aren't code-signed. On macOS, the install script avoids Gatekeeper's quarantine, but a
-binary downloaded with a browser needs `xattr -d com.apple.quarantine haze` before it will run. On
-Windows, managed machines sometimes block new unsigned programs; building from source, described
-next, usually avoids that.
+The release binaries aren't code-signed. On macOS, a browser download may have a quarantine
+attribute that a script download doesn't. For a verified binary, the command to remove that
+attribute is `xattr -d com.apple.quarantine haze`. On a managed Windows machine that blocks
+unsigned downloads, check local policy before installing; a source build may be an option.
 
 ## Building from source
 
-Haze is a Lean 4 project, so building it needs [elan](https://github.com/leanprover/elan), Lean's
-toolchain manager. elan reads the Lean version from the repository's `lean-toolchain` file and
-installs it the first time you build.
+For a source build, [elan](https://github.com/leanprover/elan) installs the Lean version pinned
+in the repository's `lean-toolchain` file on the first build.
 
-The install scripts can do all of this for you:
+To have the install script fetch and build the source on Linux or macOS:
 
 ```sh
 HAZE_FROM_SOURCE=1 sh -c "$(curl -sSfL https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.sh)"
 ```
 
-In PowerShell, set `$env:HAZE_FROM_SOURCE = "1"` and run the Windows command above. The script
-installs elan if you don't have it, fetches the source, and runs `lake build`. The first build
-downloads the Lean toolchain and takes a few minutes. Platforms without a prebuilt binary, such as
-Linux on ARM, are built from source automatically.
+In PowerShell, set `$env:HAZE_FROM_SOURCE = "1"` and run the Windows install command above.
+The script fetches the source, installs elan if needed, and builds the `haze` target with
+`lake build`. Allow a few minutes for the first download and build. On a Unix platform
+without a release binary, such as Linux on ARM, the script selects the source build automatically.
 
 To build a checkout by hand:
 
@@ -79,7 +80,7 @@ lake exe haze examples/payments_retry.hz
 lake test                               # the test suite
 ```
 
-The binary ends up in `.lake/build/bin/haze`.
+Run the built checker from `.lake/build/bin/haze` (`haze.exe` on Windows).
 
 ## Docker
 
@@ -90,13 +91,13 @@ the directory with your models at `/work`:
 docker run --rm -v "$PWD:/work" ghcr.io/ritabratamaiti/haze-lang model.hz
 ```
 
-The image's entry point is `haze`, so any options go after the image name, as in
+The image runs `haze` as its entry point. Put checker options after the image name, as in
 `... haze-lang --json model.hz`.
 
 ## GitHub Actions
 
-The repository is also a GitHub Action. This step installs Haze and checks every model in
-`models/`, and it fails the job if any declaration is rejected:
+This GitHub Actions step installs Haze and checks the `.hz` files in `models/`. A rejected
+declaration fails the step:
 
 ```yaml
 - uses: ritabratamaiti/haze-lang@v0.1.0
@@ -118,5 +119,5 @@ The repository is also a GitHub Action. This step installs Haze and checks every
 
 ## Editor support
 
-There's no editor extension yet. Haze's comments and keywords are close enough to Lean's that
-setting `.hz` files to Lean highlighting in your editor works reasonably well.
+Haze 0.1 doesn't include an editor extension. To highlight comments and common keywords,
+select Lean as the language for `.hz` files in your editor.

@@ -10,7 +10,8 @@ node build.mjs --serve           # builds dist/ and serves it on http://localhos
 ```
 
 - `build.mjs` checks every preset, tour chapter and gallery example ahead of time and writes the
-  pages. The gallery list and the home page text are in this file.
+  pages. `catalog.mjs` contains index titles and descriptions; `front-pages.mjs` contains the home
+  experiment and project directory. The gallery exposes plain-text checker output without JavaScript.
 - The docs pages are the Markdown files in `../docs` (and the conformance README), rendered by
   `build.mjs`. `DOC_SECTIONS` in `build.mjs` sets their order in the sidebar, their URLs and the
   one-line summaries. Haze code blocks that check without errors get an *Open in the playground*
@@ -22,8 +23,29 @@ node build.mjs --serve           # builds dist/ and serves it on http://localhos
   `##` block starts a section of the article. Its prose can quote short `haze` excerpts; the build
   checks each against the executable lines following the block. The editor, download and recorded
   output use the full script. See `content/blog/bold-play.md`.
-- `src/` is the browser code: the editor, the engine worker, the result cards, share links and the
-  home page animation.
+- `src/` is the browser code: the editor, engine worker, results, share links and the
+  payment experiment. The trace shows one possible history; the probability includes all histories.
+- `content/demo/` holds the captioned screen recording, poster, optional caption track and
+  animated Haze icon. `/demo/` has a transcript and a direct download. `npm run test:pages`
+  checks the static gallery, initial readout and walkthrough after a build.
 
 The site uses relative links only, so it works at any path. The Website workflow deploys it to
 Cloudflare Pages at https://haze-lang.pages.dev/; see [Releasing](../docs/Releasing.md#the-website).
+
+## Editing a page
+
+Start with the task the reader came to do. State the outcome and the assumptions that matter
+to it. Use the actual checker text, versions and links to upstream decisions; distinguish a
+model's probability from a measurement. A button label should say what changes when it is
+pressed. Don't repeat an introduction as an eyebrow, headline, summary and first paragraph.
+
+Use the experiment layout for an input that changes an answer, a list for a directory, and
+a reading column for an article. Do not give each paragraph a card. Keep results legible in
+light and dark themes and at 320 CSS pixels. Index entries and recorded outputs should be
+usable before JavaScript loads.
+
+Useful references: [GOV.UK on interface writing](https://www.gov.uk/service-manual/design/writing-for-user-interfaces),
+[Google's developer tone guide](https://developers.google.com/style/tone),
+[NN/g on scanning and promotional copy](https://www.nngroup.com/articles/how-users-read-on-the-web/),
+and [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
+These are usability criteria, not tests of who wrote a page.

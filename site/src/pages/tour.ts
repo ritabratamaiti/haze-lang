@@ -13,13 +13,7 @@ const host = document.getElementById("tour-widget")!;
 const prev = document.getElementById("tour-prev") as HTMLButtonElement;
 const next = document.getElementById("tour-next") as HTMLButtonElement;
 const counter = document.getElementById("tour-count")!;
-
-nav.replaceChildren(...chapters.map((c, i) => {
-  const a = document.createElement("a");
-  a.href = `#${c.id}`;
-  a.textContent = `${i + 1}. ${c.title}`;
-  return a;
-}));
+let widget: ReturnType<typeof mountWidget>;
 
 function show() {
   const id = location.hash.slice(1);
@@ -31,8 +25,12 @@ function show() {
   next.disabled = i === chapters.length - 1;
   prev.onclick = () => (location.hash = chapters[i - 1].id);
   next.onclick = () => (location.hash = chapters[i + 1].id);
-  nav.querySelectorAll("a").forEach((a, j) => a.classList.toggle("active", i === j));
-  mountWidget(host, { presets: [{ id: c.id, title: c.title, blurb: "", code: c.code, records: c.records }], root: root(), hideSelect: true, live: true });
+  nav.querySelectorAll("a").forEach((a, j) => {
+    a.classList.toggle("active", i === j);
+    if (i === j) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current");
+  });
+  widget?.destroy();
+  widget = mountWidget(host, { presets: [{ id: c.id, title: c.title, blurb: "", code: c.code, records: c.records }], root: root(), hideSelect: true, live: true });
   document.title = `${c.title} · Haze tour`;
 }
 addEventListener("hashchange", show);

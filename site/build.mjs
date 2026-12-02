@@ -8,6 +8,8 @@
 // much faster for the slow examples), or with the WebAssembly build otherwise; the two give the
 // same output.
 import { build } from "esbuild";
+import { presets, examples as EXAMPLES, docSections as DOC_SECTIONS } from "./catalog.mjs";
+import { homePage, projectsPage } from "./front-pages.mjs";
 import { marked } from "marked";
 import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -58,18 +60,10 @@ function check(src, { native = false } = {}) {
 }
 
 // ---- content -----------------------------------------------------------------------------
-const PRESETS = [
-  ["retry-bug", "Retry bug: a double charge", "A payment client retries when a message is lost. Haze rejects \"never charged twice\" and shows the run where it happens."],
-  ["rough-numbers", "Rough numbers", "The loss rate is only known roughly, so the model lists the values it might have. The answer is a range: how strongly what you know guarantees the property, and how strongly it allows it."],
-  ["forever", "Runs of any length: craps", "The game can last any number of rolls, and Haze still gets the exact answer: 244/495."],
-  ["tests", "Tests ranked by probability", "#tests lists the most likely runs as test cases, the rare failing runs, and a statistical test with a known false-alarm rate."],
-  ["bayes", "Bayes: which component failed?", "observe records which alerts fired, and Haze gives the exact probability of each cause."],
-  ["pins", "Real data: PIN lockouts", "How often a thief guesses a PIN before a card locks or a phone erases itself, using PIN frequencies from 3.4 million leaked passwords."],
-].map(([id, title, blurb]) => {
+const PRESETS = presets.map(([id, title, blurb]) => {
   const code = read(join(SITE, "content", "presets", `${id}.hz`)).trimEnd() + "\n";
   return { id, title, blurb, code, records: check(code) };
 });
-const preset = (id) => PRESETS.find((p) => p.id === id);
 
 const HERO = {};
 const heroSrc = (await import(pathToFileURL(join(SITE, "src", "hero-model.mjs")).href)).heroModel;
@@ -89,31 +83,6 @@ const TOUR = read(join(SITE, "content", "tour.md")).split(/^## /m).filter((s) =>
   return { id: slug(title), title, html: `<h2>${esc(title)}</h2>` + marked.parse(prose), code, records: check(code) };
 });
 
-const EXAMPLES = [
-  ["examples/payments_retry.hz", "Software", "Payment retries", "Retries after a lost reply charge the customer twice, and idempotency keys prevent it."],
-  ["examples/Gallery/submit_receipt.hz", "Software", "A form with no receipt", "The same failed browser request can leave zero or one saved drafts. Check the retry policy against both histories."],
-  ["examples/quorum_replication.hz", "Software", "Quorum replication", "Reads see the latest write when R + W > N, and can be stale when R = 1."],
-  ["examples/circuit_breaker.hz", "Software", "Circuit breaker", "A circuit breaker's invariants, how fast it trips, and how much load it sheds."],
-  ["examples/canary_rollout.hz", "Software", "Canary rollout", "Whether a defective build can reach all traffic during a staged rollout."],
-  ["examples/incident_triage.hz", "Operations", "Incident triage", "The likely root cause of an incident, given which alerts fired."],
-  ["examples/Conformance/payments/payments.hz", "Testing", "A specification for real code", "The model a Python client is tested against, with tests ranked by probability."],
-  ["examples/Tutorial/JobWorker.hz", "Tutorial", "Tutorial: a job worker", "The language step by step, from one random value to a full system."],
-  ["examples/probability_classics.hz", "Probability", "Probability classics", "The birthday problem, gambler's ruin, the boy-or-girl paradox and more, with known answers."],
-  ["examples/Gallery/games.hz", "Games", "Craps, tennis and Penney's game", "The odds in craps (244/495), winning a game of tennis from deuce, and Penney's coin game."],
-  ["examples/Gallery/bold_play.hz", "Games", "Bold play", "The odds of turning $50 into $100 on one spin or $1 at a time, on a roulette wheel and in a game with uncertain odds."],
-  ["examples/Gallery/permanent_signs.hz", "Probability", "Estimating a permanent", "Count the perfect matchings of a block diagonal matrix, then check the distribution of a random signed determinant."],
-  ["examples/Gallery/security.hz", "Security", "PIN guessing and intrusion alarms", "Leaked PIN frequencies against lockout limits, and why most intrusion alarms are false."],
-  ["examples/Gallery/production_test.hz", "Electronics test", "Guard bands in production test", "How often a noisy meter ships out-of-spec parts, why retesting makes it worse, and the guard band that fixes it."],
-  ["examples/Gallery/chip_design.hz", "Chip design", "Why big GPUs disable cores", "The yield of NVIDIA's 814 mm² GH100 die at TSMC's reported defect density, with and without spare SMs."],
-  ["examples/Gallery/reliability.hz", "Reliability", "Voting and redundancy", "A proof that a three-way voter masks any single failure, plus redundant pumps and availability."],
-  ["examples/Gallery/queueing.hz", "Networking", "Network buffers", "How full a buffer gets and how many packets it drops when the arrival rate is uncertain."],
-  ["examples/Gallery/genetics.hz", "Genetics", "Genetic drift", "How often drift fixes a new allele, and Hardy–Weinberg with a roughly known allele frequency."],
-  ["examples/Gallery/epidemic.hz", "Epidemiology", "Household epidemics", "How many people in a household catch an infection (Reed–Frost), with and without vaccination."],
-  ["examples/Gallery/finance.hz", "Finance", "Options and ruin", "Binomial option prices, put–call parity, uncertain volatility, and an insurer's risk of ruin."],
-  ["examples/Gallery/physics.hz", "Physics", "Decay and diffusion", "Radioactive decay, diffusion between two chambers, and random-walk returns."],
-  ["examples/Gallery/game_physics.hz", "Video games", "Game physics", "Tunneling through walls, energy drift in integrators, and frame-rate dependent jumps."],
-  ["examples/Law/sally_clark.hz", "Law", "R v Clark", "The \"1 in 73 million\" statistic from a real court case, and the question the jury should have asked."],
-];
 const SLOW = new Set(["examples/Gallery/chip_design.hz", "examples/Gallery/production_test.hz"]);
 const GALLERY = EXAMPLES.map(([path, field, title, desc]) => {
   const code = read(join(REPO, path));
@@ -122,25 +91,6 @@ const GALLERY = EXAMPLES.map(([path, field, title, desc]) => {
 
 // ---- docs --------------------------------------------------------------------------------
 const SITE_URL = "https://haze-lang.pages.dev/";
-const DOC_SECTIONS = [
-  ["Get started", [
-    ["installation", "Installation", "docs/Installation.md", "Prebuilt binaries, building from source, Docker, and running Haze without installing it."],
-    ["first-model", "Your first model", "docs/Getting-Started.md", "Write a small model, check a claim and a theorem, add a rough rate, and generate tests."],
-    ["results", "Reading results", "docs/Reading-Results.md", "What each number, word and note in Haze's output means, including counterexamples."]]],
-  ["Guides", [
-    ["agents", "Coding agents", "docs/Agent-Quickstart.md", "Give an agent a reliability target, run an exact check, and keep it with the code."],
-    ["fuzzy", "Fuzzy parameters", "docs/Fuzzy-Parameters.md", "Rates you only roughly know: choosing possibilities, and how belief and plausibility are computed."],
-    ["testing", "Testing real code", "examples/Conformance/README.md", "A model as the specification of a Python client, with tests ranked by probability."],
-    ["ci", "Haze in CI and scripts", "docs/CI.md", "Exit status, the GitHub Action, Docker, and reading JSON results from a program."]]],
-  ["Reference", [
-    ["reference", "Language reference", "docs/Language-Reference.md", "Every declaration, statement, expression, type and query in the language."],
-    ["cli", "Command line and JSON", "docs/Command-Line.md", "The haze command's options and exit status, and the fields of its JSON records."]]],
-  ["Background", [
-    ["design", "Design and semantics", "docs/Design.md", "How Haze follows Lean's design, and the precise meaning of its results."],
-    ["comparison", "How Haze compares", "docs/Comparison.md", "What a Haze check establishes: uncertain rates, temporal properties, counterexamples and tests, alongside other approaches."],
-    ["prism", "Checking against PRISM and Storm", "docs/Benchmarks.md", "26 properties on PRISM's example models: 21 exact fractions and five certified intervals containing the reference values."],
-    ["faq", "FAQ", "docs/FAQ.md", "Status, exact numbers, model size, licensing and other common questions."]]],
-];
 const DOCS = DOC_SECTIONS.flatMap(([section, pages]) => pages.map(([id, label, path, summary]) => ({ id, label, path, summary, section })));
 
 const KEYWORDS = new Set(("logic enum param input def observe system var step claim theorem with prob if then else let in " +
@@ -189,8 +139,8 @@ function renderDoc(src, path, excerptSource) {
     const id = `code-${++blockId}`;
     // complete examples, the ones that check without errors, get a link to the playground
     const runs = !check(code).some((r) => r.severity === "error");
-    const actions = `<div class="code-actions"><button class="btn small copy" data-copy="${id}">Copy</button>` +
-      (runs ? `<a class="btn small" href="@ROOT@play/#code=${playHash(code)}">Open in the playground</a>` : "") + "</div>";
+    const actions = `<div class="code-actions"><button class="btn small copy" data-copy="${id}">Copy code</button>` +
+      (runs ? `<a href="@ROOT@play/#code=${playHash(code)}">Run this example</a>` : "") + "</div>";
     return `<div class="code-block"><pre class="code" id="${id}"><code>${highlightHaze(code)}</code></pre>${actions}</div>`;
   });
   // heading text comes out of marked HTML-escaped; unescape it so the table of contents escapes it once
@@ -219,12 +169,13 @@ ${canonical !== undefined ? `<link rel="canonical" href="${SITE_URL}${canonical}
 <link rel="alternate" type="application/rss+xml" title="Haze blog" href="${SITE_URL}feed.xml">
 </head>
 <body class="${wide ? "play-page" : ""}">
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="nav"><div class="wrap">
-  <a class="brand" href="${root}"><img src="${root}images/icon-dark.svg" alt="" width="30" height="30"><span>HAZE</span></a>
-  <button class="nav-toggle" aria-expanded="false" aria-label="Menu">Menu</button>
-  <nav class="nav-links" aria-label="Main">${nav}<a href="${GITHUB}">GitHub</a></nav>
+  <a class="brand" href="${root}" aria-label="Haze home"><picture><source media="(prefers-color-scheme: dark)" srcset="${root}images/icon-dark.svg"><img src="${root}images/icon-light.svg" alt="" width="32" height="32"></picture>Haze</a>
+  <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav class="nav-links" id="site-nav" aria-label="Main">${nav}<a href="${GITHUB}">GitHub</a></nav>
 </div></header>
-<main>${body}</main>
+<main id="main-content" tabindex="-1">${body}</main>
 ${wide ? "" : footer(root)}
 ${data ? `<script type="application/json" id="page-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>` : ""}
 <script type="module" src="${root}assets/${script}.js"></script>
@@ -234,38 +185,16 @@ ${data ? `<script type="application/json" id="page-data">${JSON.stringify(data).
 }
 
 function footer(root) {
-  return `<footer><div class="wrap">
-  <div>
-    <a class="brand" href="${root}"><img src="${root}images/icon-dark.svg" alt="" width="26" height="26"><span>HAZE</span></a>
-    <p>Haze is source-available under the <a href="${GITHUB}/blob/main/LICENSE.md">Functional Source License</a> (FSL-1.1-ALv2):
-    free to use for anything, including at work, except offering it as a competing product or service.
-    Each release becomes Apache-2.0 two years after it ships.</p>
-    <p>Haze 0.1 · <a href="${GITHUB}/releases">Release notes</a> · © 2026 Ritabrata Maiti</p>
-  </div>
-  <div><h4>Learn</h4><ul>
-    <li><a href="${root}tour/">Tour</a></li><li><a href="${root}play/">Playground</a></li>
-    <li><a href="${root}gallery/">Gallery</a></li><li><a href="${root}docs/">Documentation</a></li>
-    <li><a href="${root}docs/reference/">Language reference</a></li><li><a href="${root}docs/faq/">FAQ</a></li></ul></div>
-  <div><h4>Project</h4><ul>
-    <li><a href="${GITHUB}">GitHub</a></li><li><a href="${GITHUB}/releases">Releases</a></li>
-    <li><a href="${root}made-with-haze/">Made with Haze</a></li>
-    <li><a href="${root}blog/">Blog</a></li>
-    <li><a href="${GITHUB}/blob/main/CONTRIBUTING.md">Contributing</a></li><li><a href="${GITHUB}/issues">Issues</a></li></ul></div>
-</div></footer>`;
+  return `<footer><div class="wrap colophon">
+    <p>Haze 0.1 · © 2026 Ritabrata Maiti<br><a href="${GITHUB}/blob/main/LICENSE.md">Functional Source License</a>.
+    Each release converts to Apache-2.0 after two years.</p>
+    <nav aria-label="Project resources"><a href="${root}docs/reference/">Language reference</a>
+    <a href="${GITHUB}/releases">Releases</a><a href="${GITHUB}/blob/main/CONTRIBUTING.md">Contributing</a>
+    <a href="${GITHUB}/issues">Issues</a><a href="${root}feed.xml">RSS</a></nav>
+  </div></footer>`;
 }
 
 const codeBlock = (id, code) => `<pre class="code" id="${id}">${esc(code)}</pre>`;
-function feature(id, title, text, presetId) {
-  const p = preset(presetId);
-  return `<article class="feature">
-  <h3>${title}</h3>
-  <p>${text}</p>
-  ${codeBlock(`code-${id}`, p.code)}
-  <div class="results" data-feature="${id}"></div>
-  <div><a class="btn" href="play/?example=${presetId}" data-open="code-${id}">Open in the playground →</a></div>
-</article>`;
-}
-
 const INSTALL = [
   ["macos", "macOS · Linux", "curl -sSfL https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.sh | sh"],
   ["windows", "Windows", "irm https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.ps1 | iex"],
@@ -275,183 +204,69 @@ const INSTALL = [
 ];
 
 const fields = [...new Set(GALLERY.map((e) => e.field))];
-const projects = [
-  ["haze-skills", "Haze Skills", "Ask a coding agent to model a retry policy, run Haze, and turn a failing trace into a regression test. Install just three skills in your project.", "Install the skills"],
-  ["haze-mcp", "Haze MCP", "Give an MCP client a local haze_check tool. It takes model text and returns the compiler's diagnostics and exact fractions, including rejected claims.", "Connect an MCP client"],
-  ["haze-agent-hooks", "Haze Agent Hooks", "Put a haze: comment next to the code its model describes. After an edit, the hook reminds the agent which model to recheck.", "Set up an edit reminder"],
-  ["setup-haze", "Set up Haze", "Run the same check in a pull request. Pin the checker version, point the GitHub Action at your models, and a rejected requirement fails the job.", "Copy the CI workflow"],
-];
-const owned = name => `https://github.com/ritabratamaiti/${name}`;
-const upstream = `<div class="upstream-proof">
-  <h2>Two Haze reports turned into released fixes</h2>
-  <p>In go-retry, a Fibonacci timer skipped the second one-second wait.
-  The maintainer <a href="https://github.com/sethvargo/go-retry/pull/55">merged the fix</a> for
-  <a href="https://github.com/sethvargo/go-retry/issues/54">report #54</a> and shipped it in
-  <a href="https://github.com/sethvargo/go-retry/releases/tag/v0.6.0">v0.6.0</a>.</p>
-  <p>In BackON, the retry delay grew but the random jitter stayed tied to the minimum delay.
-  The maintainer fixed <a href="https://github.com/Xuanwo/backon/issues/252">report #252</a>
-  in <a href="https://github.com/Xuanwo/backon/pull/256">PR #256</a>.
-  <a href="https://github.com/Xuanwo/backon/releases/tag/v1.7.0">v1.7.0 names the report in its release notes.</a></p>
-  <p class="small"><a href="${GITHUB}/tree/main/examples/Found">Browse the models and all 17 filed reports.</a>
-  The reports include checks against the libraries. The maintainers wrote both fixes.</p></div>`;
-const home = `
-<section class="hero"><div class="wrap hero-grid">
-  <div>
-    <picture>
-      <source media="(prefers-color-scheme: light)" srcset="images/logo-light.svg">
-      <img class="hero-logo" src="images/logo-dark.svg" alt="Haze">
-    </picture>
-    <h1>Your agent wrote the retry. <span class="glow">Now check it.</span></h1>
-    <p class="lede">A coding agent can use Lean to prove that a sort returns an ordered list.
-    It can use Haze to check a different promise: retrying a payment should never charge the customer twice.</p>
-    <p>Give each message a 10% chance of getting lost. With up to three attempts, this model charges
-    the customer more than once <strong>9.72%</strong> of the time. Turn on the idempotency key and it drops to zero.</p>
-    <div class="cta">
-      <a class="btn primary big" href="play/#code=${playHash(heroSrc("0.1", false))}">Run the retry model</a>
-      <a class="btn big" href="made-with-haze/#agents">Use Haze with your agent</a>
-      <a class="btn big" href="#install">Install</a>
-    </div>
-    <p class="muted small">Haze 0.1 is experimental. <a href="docs/ci/">Pin a release for CI.</a></p>
-  </div>
-  <div class="hero-card">
-    <canvas id="hero-canvas" aria-label="Payments flowing through a retry protocol. Red particles are customers charged twice."></canvas>
-    <div class="hero-controls">
-      <label for="hero-loss">Messages lost: <strong id="hero-loss-value">10%</strong></label>
-      <label class="switch"><input type="checkbox" id="hero-idem"> idempotency key</label>
-      <input type="range" id="hero-loss" min="1" max="30" value="10" step="1">
-    </div>
-    <div class="readout">
-      <div class="q">Chance a customer is charged twice, with up to three attempts:</div>
-      <div id="hero-exact"><span class="exact">${esc(HERO["10:false"])}</span></div>
-      <div class="sim" id="hero-sim"></div>
-    </div>
-    <p class="small"><a id="hero-play" href="play/#code=${playHash(heroSrc("0.1", false))}">Open this model in the playground →</a></p>
-  </div>
-</div></section>
-
-<section class="proof-section"><div class="wrap">${upstream}
-  <p><a href="made-with-haze/">Made with Haze: agent tools, CI and executable forecasts →</a></p>
-</div></section>
-
-<section id="try-it"><div class="wrap">
-  <h2>Try Haze</h2>
-  <p class="lede">This editor runs Haze in your browser. It's the command-line tool's Lean code
-  compiled to WebAssembly, so your code isn't sent anywhere. Pick an example, edit it and press Run.</p>
-  <div class="widget" id="try">
-    <noscript><div class="noscript">The playground needs JavaScript. This is the first example:</div>${codeBlock("noscript-code", PRESETS[0].code)}</noscript>
-  </div>
-</div></section>
-
-<section><div class="wrap">
-  <h2>What Haze does</h2>
-  <div class="features">
-    ${feature("exact", "Exact answers", "A game of craps can go on for any number of rolls. Haze solves the model and returns the shooter's win probability as the fraction 244/495. For larger components of unbounded checks it reports certified bounds.", "forever")}
-    ${feature("rough", "Rates you only roughly know", "If you only know that the loss rate is around 2% and might be 10%, you can write that. The answer is then a range: how strongly what you know guarantees the property, and how strongly it allows it.", "rough-numbers")}
-    ${feature("cex", "Counterexamples", "A theorem has to hold on every run that can happen. When it doesn't, Haze shows the parameter values, the state and the step where it breaks.", "retry-bug")}
-    ${feature("tests", "Tests from a model", "<code>#tests</code> lists a model's most likely runs as test cases and says how much of the probability they cover. For behavior that fails by design some of the time, it sizes a statistical test with a known false-alarm rate.", "tests")}
-  </div>
-</div></section>
-
-<section><div class="wrap">
-  <h2>How it works</h2>
-  <p class="lede">Haze is written in Lean 4 and follows Lean's design. An elaborator turns what you
-  write into a small core language, and a separate kernel checks every declaration again before
-  Haze accepts it.</p>
-  <div class="pipeline">
-    <div class="stage"><h3>Parser</h3><p>Reads models, claims and queries.</p></div>
-    <div class="stage"><h3>Elaborator</h3><p>Infers types and translates to the core language. Its output is checked, so it doesn't need to be trusted.</p></div>
-    <div class="stage trusted"><span class="tag">TRUSTED</span><h3>Kernel</h3><p>Checks every declaration again. Besides its type, each term gets a grade that says what it depends on:</p>
-      <div class="grades"><code>crisp</code><code>prob</code><code>fuzzy</code><code>partial</code></div></div>
-    <div class="stage"><h3>Checker</h3><p>Computes results with exact fractions. Large state spaces are solved in floating point, and the bounds are then checked exactly.</p></div>
-  </div>
-</div></section>
-
-<section><div class="wrap">
-  <h2>How Haze compares</h2>
-  <p class="lede">A client gets three attempts to deliver a message. At 2% packet loss it meets a
-  99.99% delivery target; at 5% it misses. In Haze you can keep both estimates in the same model,
-  specify how much support each has and check the target directly.
-  <a href="play/?example=rough-numbers">Run the three-send example.</a></p>
-  <p>In a <a href="docs/prism/">26-property cross-check with PRISM and Storm</a>, Haze returned
-  21 exact fractions matching the reference results and five certified intervals containing them.
-  <a href="docs/comparison/">Compare model types, property support and state-space representations.</a></p>
-</div></section>
-
-<section id="install"><div class="wrap">
-  <h2>Install</h2>
-  <p class="lede">There are prebuilt binaries for Linux (x86-64), macOS (Apple silicon) and Windows
-  (x86-64), and the install scripts
-  check each download against the published checksums. You can also use Docker or GitHub Actions,
-  or <a href="docs/installation/#building-from-source">build Haze from source</a> with Lean's toolchain.</p>
-  <div class="install-tabs" data-tabs role="tablist">
-    ${INSTALL.map(([id, label], i) => `<button class="chip-btn ${i ? "" : "active"}" role="tab" aria-selected="${!i}" aria-controls="install-${id}">${label}</button>`).join("")}
-  </div>
-  ${INSTALL.map(([id, , cmd], i) => `<div class="install-panel" id="install-${id}" ${i ? "hidden" : ""}><pre id="cmd-${id}">${esc(cmd)}</pre><button class="btn copy" data-copy="cmd-${id}">Copy</button></div>`).join("")}
-</div></section>
-
-<section><div class="wrap">
-  <h2>Examples from other fields</h2>
-  <p class="lede">The gallery has models from chip design, security, genetics, finance, law and more.
-  The science and engineering models are checked against closed-form results or independent
-  calculations by <code>scripts/verify_gallery.py</code>.</p>
-  <div class="fields">
-    ${fields.map((f) => { const n = GALLERY.filter((e) => e.field === f); return `<a class="field-card" href="gallery/#${slug(f)}"><strong>${esc(f)}</strong><span>${esc(n.map((e) => e.title).join(", "))}</span></a>`; }).join("")}
-  </div>
-</div></section>`;
-
-const features = { exact: preset("forever").records, rough: preset("rough-numbers").records, cex: preset("retry-bug").records, tests: preset("tests").records };
+const home = homePage({ modelLink: `play/#code=${playHash(heroSrc("0.1", false))}`, preview: HERO["10:false"], install: INSTALL, presets: PRESETS, esc });
 
 // ---- write -------------------------------------------------------------------------------
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(join(DIST, "assets"), { recursive: true });
 const page = (dir, html) => { mkdirSync(join(DIST, dir), { recursive: true }); writeFileSync(join(DIST, dir, "index.html"), html); };
 
-page("", layout({ root: "./", path: "", canonical: "", title: "Haze: a model checker for coding agents and the people who use them", script: "home",
-  description: "Give your coding agent a retry policy and a reliability target. Haze checks the odds, returns counterexamples, and generates tests. Try the payment model in your browser.",
-  body: home, data: { presets: PRESETS, hero: HERO, features } }));
+page("", layout({ root: "./", path: "", canonical: "", title: "Haze · Probabilistic model checking", script: "home",
+  description: "Check a payment retry under message loss, inspect a counterexample and run the same Haze source with an agent or on your machine.",
+  body: home, data: { presets: PRESETS, hero: HERO } }));
+page("demo", layout({ root: "../", path: "demo/", canonical: "demo/", title: "A payment retry in Haze · Demo", script: "docs",
+  description: "Watch a payment retry, reuse its key, then edit and run the same Haze source in the playground.",
+  body: `<article class="wrap directory watch"><header class="page-head"><h1>A payment retry in Haze</h1>
+    <p>A screen recording of the checker running in the browser. The captions are part of the picture; sound is not required.</p></header>
+    <video width="1280" height="720" controls playsinline preload="metadata" poster="poster.jpg" aria-label="Payment retry demonstration">
+    <source src="payment-demo.mp4" type="video/mp4"><track kind="captions" src="payment-demo.vtt" srclang="en" label="English">
+    <a href="payment-demo.mp4">Download the video</a></video>
+    <p><a href="../#retry-heading">Try the experiment</a> · <a href="payment-demo.mp4" download>Download the MP4</a></p>
+    <details class="contents"><summary>Text version</summary><p>Each request and reply has an independent 10% chance of getting lost.
+    The client can try three times. If the first payment succeeds but its reply is lost, the retry can charge the card again.
+    The chance of two or more charges is 9.72%.</p><p>With the same idempotency key on every attempt, Haze returns zero.
+    In the playground, changing <code>Client(true)</code> back to <code>Client(false)</code> restores the original result:
+    <code>0.0972</code>, or <code>243/2500</code>.</p></details>
+    <p class="doc-meta"><a href="gallery-preview.png">Gallery preview</a> · <a href="haze-gallery.zip" download>Download the four screenshots</a> · <a href="haze-icon.gif">Animated Haze icon</a></p></article>` }));
+for (const name of ["payment-demo.mp4", "payment-demo.vtt", "poster.jpg", "haze-icon.gif", "gallery-preview.png", "haze-gallery.zip"])
+  cpSync(join(SITE, "content", "demo", name), join(DIST, "demo", name));
 page("made-with-haze", layout({ root: "../", path: "made-with-haze/", canonical: "made-with-haze/",
   title: "Made with Haze · Projects and agent tools", script: "docs",
   description: "Install Haze agent skills, MCP, edit hooks and GitHub Actions. Run Haze Oracle's release decision and real-data forecasts.",
-  body: `<div class="wrap made"><h1>Made with Haze</h1>
-  <p class="lede">Start with a checked question. Run it in your editor, keep it in CI, or use it to decide what evidence to collect next.</p>
-  <section id="agents"><h2>Give your agent the checker</h2>
-  <p>Try this prompt: <strong>“Two delivery attempts each succeed 90% of the time. Check whether we meet a 99% target if they're independent. Then make both depend on one connection.”</strong>
-  The answers are 99% and 90%. The difference is whether the model draws once or twice.
-  <a href="../docs/agents/">Run the agent quickstart.</a></p>
-  <div class="project-grid">${projects.map(([repo, name, desc, cta]) => `<article class="project-card"><h3>${name}</h3>
-    <p>${esc(desc)}</p><a href="${owned(repo)}">${cta} →</a> · <a href="${owned(repo)}/releases/tag/v0.1.0">Release</a></article>`).join("")}</div></section>
-  <section id="oracle"><h2>Haze Oracle</h2>
-  <p class="lede">Three reviewers each sign on time 90% of the time. If they work independently, at least two sign with
-  <strong>97.2%</strong> probability. If all three wait on the same build, it's <strong>90%</strong>.
-  Oracle doesn't vote on the two answers. It asks for the build configuration.</p>
-  <p>Agents write the mechanisms in Haze. Oracle runs them, records the evidence, and keeps each forecast available for replay.
-  Its <a href="${owned("haze-oracle")}/tree/v0.1.0/examples/bike-demand">DC bikeshare case</a> includes all 4,376 held-out
-  forecasts: Brier score 0.03428 versus 0.03870 for logistic regression. A separate histogram booster did better at 0.03356. Lower is better.</p>
-  <a class="btn primary" href="${owned("haze-oracle")}">Run Oracle</a>
-  <a class="btn" href="${owned("haze-oracle")}/releases/tag/v0.1.0">Download v0.1.0</a></section>
-  <section>${upstream}</section></div>` }));
+  body: projectsPage() }));
 page("play", layout({ root: "../", path: "play/", canonical: "play/", title: "Playground · Haze", script: "play", wide: true,
   description: "Write and check Haze models in your browser.",
-  body: `<h1 class="sr-only" style="position:absolute;left:-9999px">Haze playground</h1><div class="widget" id="playground"><noscript><div class="noscript wrap">The playground needs JavaScript.</div></noscript></div>`,
+  body: `<div class="lab"><header class="lab-head"><h1>Playground</h1><p>The checker runs locally in this tab. <a href="../docs/cli/">CLI equivalent</a></p></header>
+    <div class="widget" id="playground"><noscript><p>Enable JavaScript to edit and run a model here, or <a href="../docs/installation/">use the CLI</a>.</p></noscript></div></div>`,
   data: { presets: PRESETS } }));
 page("tour", layout({ root: "../", path: "tour/", canonical: "tour/", title: "Tour · Haze", script: "tour",
   description: "A short interactive tour of the Haze language.",
-  body: `<div class="wrap tour"><nav id="tour-nav" aria-label="Chapters"></nav><div>
+  body: `<div class="wrap"><header class="page-head"><h1>Language tour</h1><p>Nine short models, starting with a pair of dice. Each chapter has its own editable source.</p></header></div>
+  <div class="wrap tour"><nav id="tour-nav" aria-label="Chapters">${TOUR.map((c, i) => `<a href="#${c.id}">${i + 1}. ${esc(c.title)}</a>`).join("")}</nav><div>
     <div id="tour-prose">${TOUR[0].html}</div>
-    <div class="widget" id="tour-widget"><noscript>${codeBlock("tour-noscript", TOUR[0].code)}</noscript></div>
-    <div class="tour-foot"><button class="btn" id="tour-prev">← Previous</button><span class="muted" id="tour-count"></span><button class="btn primary" id="tour-next">Next →</button></div>
+    <div class="widget" id="tour-widget"><noscript><div id="${TOUR[0].id}">${codeBlock("tour-noscript", TOUR[0].code)}</div>
+    ${TOUR.slice(1).map(c => `<section id="${c.id}">${c.html}<pre class="code">${esc(c.code)}</pre></section>`).join("")}</noscript></div>
+    <div class="tour-foot js-only"><button class="btn" id="tour-prev">Previous chapter</button><span class="muted" id="tour-count"></span><button class="btn" id="tour-next">Next chapter</button></div>
   </div></div>`, data: { chapters: TOUR } }));
 page("gallery", layout({ root: "../", path: "gallery/", canonical: "gallery/", title: "Gallery · Haze", script: "gallery",
   description: "Haze examples from software, chip design, security, genetics, finance, law and more.",
-  body: `<div class="wrap" style="padding-top:40px"><div class="eyebrow">Gallery</div><h2>Examples</h2>
-    <p class="lede">Every example in the repository with its output. Open one to see the model and the results, or edit it in the playground.</p>
-    <div id="gallery-filters"></div><div id="gallery"></div></div>`, data: { examples: GALLERY } }));
+  body: `<div class="wrap directory"><header class="page-head"><h1>Example models</h1><p>${GALLERY.length} models with their checked output.
+    Open a title to read the source or change a parameter in the playground.</p></header>
+    <label class="filter-label js-only" id="gallery-filters">Subject <select id="gallery-field"><option value="">All subjects</option>
+    ${fields.map(f => `<option value="${slug(f)}">${esc(f)}</option>`).join("")}</select></label>
+    <div id="gallery">${fields.map(f => `<section id="${slug(f)}" data-group="${slug(f)}"><h2>${esc(f)}</h2>${
+      GALLERY.filter(e => e.field === f).map(e => `<details class="example" data-id="${e.id}"><summary><strong>${esc(e.title)}</strong><span>${esc(e.desc)}</span></summary>
+      <div class="example-body"><p class="example-bar"><a href="../play/#code=${playHash(e.code)}">Edit this model</a>
+      <a href="${GITHUB}/blob/main/${e.path}">Source file</a> <a href="${e.id}.txt">Checker output</a>${e.slow ? " This model can take several minutes to run in a browser." : ""}</p>
+      <div class="example-cols"><pre class="code">${esc(e.code)}</pre><div class="results" aria-label="Checked results"><p>Recorded output is available as text above.</p></div></div></div></details>`).join("")}</section>`).join("")}</div></div>`,
+  data: { examples: GALLERY.map(({id, records}) => ({id, records})) } }));
+for (const e of GALLERY) writeFileSync(join(DIST, "gallery", `${e.id}.txt`), e.records.map(r => `${e.path}:${r.line}:${r.column}: ${r.severity}: ${r.message}`).join("\n") + "\n");
 
 const rendered = DOCS.map((d) => ({ ...d, ...renderDoc(read(join(REPO, d.path)), d.path) }));
 function docsNav(root, current) {
   return DOC_SECTIONS.map(([section, pages]) => `<div class="docs-section"><h4>${section}</h4>` +
     pages.map(([id, label]) => `<a href="${root}docs/${id}/"${id === current ? ' class="active" aria-current="page"' : ""}>${esc(label)}</a>`).join("") + "</div>").join("") +
-    `<div class="docs-section"><h4>Learn by doing</h4><a href="${root}tour/">Tour</a><a href="${root}play/">Playground</a><a href="${root}gallery/">Gallery</a></div>`;
+    `<div class="docs-section"><h4>Examples</h4><a href="${root}tour/">Language tour</a><a href="${root}play/">Playground</a><a href="${root}gallery/">Model index</a></div>`;
 }
 for (const [i, d] of rendered.entries()) {
   const root = "../../";
@@ -460,16 +275,16 @@ for (const [i, d] of rendered.entries()) {
   const foot = `<nav class="doc-pager" aria-label="Previous and next">
     ${prev ? `<a href="${root}docs/${prev.id}/"><span>Previous</span>${esc(prev.label)}</a>` : "<span></span>"}
     ${next ? `<a class="next" href="${root}docs/${next.id}/"><span>Next</span>${esc(next.label)}</a>` : "<span></span>"}</nav>
-    <p class="doc-meta">These docs describe Haze 0.1. <a href="${GITHUB}/edit/main/${d.path}">Edit this page on GitHub</a></p>`;
+    <p class="doc-meta">Haze 0.1 · <a href="${GITHUB}/edit/main/${d.path}">Edit this page on GitHub</a></p>`;
   page(`docs/${d.id}`, layout({ root, path: "docs/", canonical: `docs/${d.id}/`, title: `${d.label} · Haze`, script: "docs", description: d.summary,
     body: `<div class="wrap docs"><nav class="docs-nav" aria-label="Documentation">${docsNav(root, d.id)}</nav>
-<article class="prose"><div class="eyebrow">${esc(d.section)}</div><h1>${esc(d.title)}</h1>${d.html.replaceAll("@ROOT@", root)}${foot}</article>${toc}</div>` }));
+<article class="prose"><p class="crumb"><a href="../">Manual</a> / ${esc(d.section)}</p><h1>${esc(d.title)}</h1>${d.html.replaceAll("@ROOT@", root)}${foot}</article>${toc}</div>` }));
 }
 page("docs", layout({ root: "../", path: "docs/", canonical: "docs/", title: "Documentation · Haze", script: "docs",
   description: "Documentation for Haze: installation, a first model, guides, the language reference and how Haze compares with other tools.",
-  body: `<div class="wrap docs-home"><h1>Documentation</h1>
-  <p class="lede">These pages describe Haze 0.1. If you're new, install Haze and write <a href="first-model/">your first model</a>, or take the <a href="../tour/">tour</a> in your browser.</p>
-  ${DOC_SECTIONS.map(([section, pages]) => `<section><h2>${section}</h2><div class="doc-cards">${pages.map(([id]) => { const d = rendered.find((x) => x.id === id); return `<a class="doc-card" href="${id}/"><strong>${esc(d.label)}</strong><span>${esc(d.summary)}</span></a>`; }).join("")}</div></section>`).join("")}
+  body: `<div class="wrap directory"><header class="page-head"><h1>Haze manual</h1>
+  <p>For Haze 0.1. Start with <a href="first-model/">a job worker</a>. If you already have a model, <a href="results/">read the checker output</a>.</p></header>
+  ${DOC_SECTIONS.map(([section, pages]) => `<section><h2>${section}</h2><dl class="register">${pages.map(([id,label,,summary]) => `<dt><a href="${id}/">${esc(label)}</a></dt><dd>${esc(summary)}</dd>`).join("")}</dl></section>`).join("")}
   </div>` }));
 
 // ---- blog --------------------------------------------------------------------------------
@@ -532,7 +347,7 @@ function runnablePost(p, root, foot) {
   }).join("\n");
   const published = records.map((r) => `${name}:${r.line}:${r.column}: ${r.severity}: ${r.message}`).join("\n");
   return `<article class="essay wrap"><header><h1>${esc(p.title)}</h1>
-<p class="essay-byline">${esc(p.author)} · <time datetime="${p.date}">${dayMonthYear(p.date)}</time></p></header>
+<p class="essay-byline">${esc(p.author)} · <time datetime="${p.date}">${dayMonthYear(p.date)}</time> · <a href="${root}blog/">All articles</a></p></header>
 <p>${esc(p.summary)}</p>${sections}
 <section id="workbench"><h2>Run the model</h2>${prose(p.usage)}
 <div class="essay-actions"><button type="button" id="model-run" hidden>Run in this browser</button>
@@ -545,13 +360,6 @@ function runnablePost(p, root, foot) {
 <noscript>To run this without JavaScript, download the file and use the Haze command above.</noscript></section>${foot}</article>`;
 }
 
-// Posts use the documentation layout: the list of posts on the left, the post in the middle and its
-// sections on the right.
-function blogNav(root, current) {
-  return `<div class="docs-section"><h4>Blog</h4>` +
-    POSTS.map((q) => `<a href="${root}blog/${q.slug}/"${q.slug === current ? ' class="active" aria-current="page"' : ""}>${esc(q.title)}</a>`).join("") + "</div>" +
-    `<div class="docs-section"><h4>Haze</h4><a href="${root}docs/">Documentation</a><a href="${root}play/">Playground</a><a href="${GITHUB}/tree/main/examples/Found">Models from these posts</a></div>`;
-}
 for (const [i, p] of POSTS.entries()) {
   const root = "../../";
   const newer = POSTS[i - 1], older = POSTS[i + 1];
@@ -565,23 +373,22 @@ for (const [i, p] of POSTS.entries()) {
     writeFileSync(join(DIST, "blog", p.slug, posix.basename(p.example.path)), p.example.code);
     continue;
   }
-  const toc = p.headings.length > 1 ? `<aside class="doc-toc" aria-label="On this page"><h4>On this page</h4>${p.headings.map(([hid, t]) => `<a href="#${hid}">${esc(t)}</a>`).join("")}</aside>` : "<aside class=\"doc-toc\"></aside>";
+  const toc = p.headings.length > 1 ? `<details class="contents"><summary>Sections in this article</summary><ol>${p.headings.map(([hid,t]) => `<li><a href="#${hid}">${esc(t)}</a></li>`).join("")}</ol></details>` : "";
   page(`blog/${p.slug}`, layout({ ...attrs, script: "docs",
-    body: `<div class="wrap docs"><nav class="docs-nav" aria-label="Posts">${blogNav(root, p.slug)}</nav>
-<article class="prose"><div class="eyebrow">Blog</div><h1>${esc(p.title)}</h1>
-<p class="post-meta">${esc(p.author)}, ${dayMonthYear(p.date)}</p>
-<p class="lede">${esc(p.summary)}</p>
-${p.html.replaceAll("@ROOT@", root)}${foot}</article>${toc}</div>` }));
+    body: `<article class="essay prose wrap"><header><h1>${esc(p.title)}</h1>
+<p class="essay-byline">${esc(p.author)} · <time datetime="${p.date}">${dayMonthYear(p.date)}</time> · <a href="${root}blog/">All articles</a></p></header>
+${p.html.replaceAll("@ROOT@", root)}${toc}${foot}</article>` }));
 }
 page("blog", layout({ root: "../", path: "blog/", canonical: "blog/", title: "Blog · Haze", script: "docs",
   description: "Write-ups of bugs found with Haze in open-source libraries, and notes on how the models work.",
-  body: `<div class="wrap docs-home"><h1>Blog</h1>
-  <p class="lede">Write-ups of bugs found with Haze in open-source libraries, and notes on how the models work. There's also an <a href="${SITE_URL}feed.xml">RSS feed</a>.</p>
+  body: `<div class="wrap directory"><header class="page-head"><h1>Articles</h1>
+  <p>Modeling notes, experiments and reports from checking published software. <a href="../feed.xml">Subscribe via RSS</a>.</p></header>
   <ol class="post-index">${POSTS.map((p) => `<li><time datetime="${p.date}">${p.date}</time><div><a href="${p.slug}/">${esc(p.title)}</a><p>${esc(p.summary)}</p></div></li>`).join("")}</ol>
-  </div>` }));const xml = (s) => esc(s).replace(/'/g, "&apos;");
+  </div>` }));
+const xml = (s) => esc(s).replace(/'/g, "&apos;");
 writeFileSync(join(DIST, "feed.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
-<title>Haze blog</title><link>${SITE_URL}blog/</link><description>Notes from building Haze, a language for checking software that fails some of the time.</description>
+<title>Haze blog</title><link>${SITE_URL}blog/</link><description>Modeling notes, experiments and upstream reports from the Haze project.</description>
 <language>en</language><atom:link href="${SITE_URL}feed.xml" rel="self" type="application/rss+xml"/>
 ${POSTS.map((p) => `<item><title>${xml(p.title)}</title><link>${SITE_URL}blog/${p.slug}/</link><guid>${SITE_URL}blog/${p.slug}/</guid><pubDate>${new Date(`${p.date}T12:00:00Z`).toUTCString()}</pubDate><description>${xml(p.summary)}</description></item>`).join("\n")}
 </channel></rss>
@@ -597,8 +404,8 @@ cpSync(join(SITE, "public", "llms.txt"), join(DIST, "llms.txt"));
 // the 404 page is served at any depth, so its links are absolute
 writeFileSync(join(DIST, "404.html"), layout({ root: "/", path: "", title: "Page not found · Haze", script: "docs",
   description: "This page doesn't exist.",
-  body: `<div class="wrap" style="padding:80px 0"><h1>Page not found</h1><p class="lede">There's no page at this address. Try the <a href="/">home page</a>, the <a href="/docs/">documentation</a> or the <a href="/play/">playground</a>.</p></div>` }));
-const pages = ["", "play/", "tour/", "gallery/", "made-with-haze/", "docs/", ...DOCS.map((d) => `docs/${d.id}/`), "blog/", ...POSTS.map((p) => `blog/${p.slug}/`)];
+  body: `<div class="wrap directory"><header class="page-head"><h1>Page not found</h1><p>This address doesn't point to a Haze page. <a href="/docs/">Browse the manual</a> or <a href="/gallery/">find an example model</a>.</p></header></div>` }));
+const pages = ["", "demo/", "play/", "tour/", "gallery/", "made-with-haze/", "docs/", ...DOCS.map((d) => `docs/${d.id}/`), "blog/", ...POSTS.map((p) => `blog/${p.slug}/`)];
 writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(DIST, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}sitemap.xml\n`);
 
@@ -617,7 +424,7 @@ console.log(`built site/dist (${(size(DIST) / 1e6).toFixed(1)} MB): ${PRESETS.le
 
 // ---- serve -------------------------------------------------------------------------------
 if (process.argv.includes("--serve")) {
-  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm", ".json": "application/json" };
+  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm", ".json": "application/json", ".mp4": "video/mp4", ".vtt": "text/vtt", ".jpg": "image/jpeg", ".gif": "image/gif", ".txt": "text/plain" };
   createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
     let f = join(DIST, p);

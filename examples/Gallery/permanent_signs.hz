@@ -1,10 +1,10 @@
 /-
 # Counting a million matchings and getting zero
 
-You're testing a scheduler. Forty jobs need forty workers, one job per worker.
-You make a fixture you can count by hand: each pair of jobs gets its own pair
-of workers, and either worker can do either job. There are 1,048,576 valid
-assignments. The new counter usually returns 0.
+Forty jobs need forty workers, one job per worker. In this scheduler test,
+each pair of jobs has its own pair of workers, either of whom can do either
+job. That makes 1,048,576 valid assignments. A single call to the randomized
+counter usually returns zero.
 
 Download this article and run `haze permanent_signs.hz` to get all the results.
 On the page, each block runs with the definitions above it, including your edits.
@@ -82,9 +82,9 @@ the fourth sign to `a*b*c`. Each sign is still individually fair. Even a test
 that inspects any *three* signs passes: given any three, the missing sign is
 uniquely determined, and each triple has probability `1/8`.
 
-The determinant notices. Substituting for `d` gives `a*d = a*a*b*c = b*c`,
-so the subtraction always produces zero. Keep both versions of the generator
-so we can compare them on the same fixture.
+For the determinant, the two terms are now equal: `a*d = a*a*b*c = b*c`.
+Subtracting them always gives zero. The same two-job fixture will distinguish
+the generators if we check more than the individual signs.
 
 <!-- run -->
 
@@ -177,10 +177,10 @@ this one out.” Two ones aren't two probabilities of one half.
 
 <!-- run -->
 
-The mean could be zero or 1,048,576. The last two lines ask a different
-question: what if the program itself tossed a fair coin to pick a generator
-at startup? Then the mean is 524,288. You don't get that number just by
-being unsure which binary is installed.
+With unknown wiring the two possible means are zero and 1,048,576. The last
+two lines describe a different program: at startup it tosses a fair coin to
+choose its wiring. That program's mean is 524,288. There was no coin toss
+in the first program.
 
 For a regression test, look at the product of the four signs in one block.
 With independent signs it's negative half the time. With the three-bit

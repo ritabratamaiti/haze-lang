@@ -62,6 +62,7 @@ jobs:
           npm ci
           npm test
           node build.mjs
+          npm run test:pages
 
       # Needs a Cloudflare API token with the "Cloudflare Pages: Edit" permission in the
       # CLOUDFLARE_API_TOKEN secret, and the account ID in CLOUDFLARE_ACCOUNT_ID. Without them the

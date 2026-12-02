@@ -1,17 +1,19 @@
 # Haze in CI and scripts
 
-`haze` is meant to run unattended. Its exit status says whether every declaration was accepted,
-and `--json` prints results in a form other programs can read.
+To enforce a model requirement in CI, give `haze` the `.hz` files to check and use its exit
+status to pass or fail the job. Add `--json` if another program needs the results.
 
 ## Exit status
 
-`haze` exits with status 0 when every declaration in every file is accepted, 1 when any
-declaration is rejected, and 2 when it can't run at all, for example because a file is missing or
-an option is wrong. A rejected declaration is a failed theorem, a claim whose bound doesn't hold,
-an impossible observation, or a mistake such as a type error.
+| Status | Meaning |
+|---|---|
+| 0 | All files passed. |
+| 1 | At least one file has an error, such as a rejected theorem, a claim that misses its bound, an impossible observation, or a type error. |
+| 2 | The arguments are invalid or `haze` couldn't read a file. |
 
-Queries such as `#prob` and claims without a bound never fail. To make a CI job fail on a
-result, write it as a `theorem` or as a claim with a `with prob` bound:
+A valid `#prob` query or claim without a bound reports a value, even if that value is zero.
+To fail the job when delivery drops below 99%, put the threshold in a claim. Use a theorem
+for a requirement that must hold with certainty, such as charging at most once through step six:
 
 ```haze
 claim delivered : Client |= eventually[6] phase == Done with prob >= 0.99
@@ -20,8 +22,8 @@ theorem single_charge : Client |= always[6] charges <= 1
 
 ## GitHub Actions
 
-The Haze repository is also a GitHub Action. It downloads a release, checks it against the
-release's checksums, puts `haze` on the `PATH`, and optionally checks some files:
+The action in the Haze repository downloads a release, verifies its checksum, and adds `haze`
+to `PATH`. Give it a `files` pattern to check the matching files in the same step:
 
 ```yaml
 jobs:
@@ -34,21 +36,22 @@ jobs:
           files: models/*.hz
 ```
 
-The step fails if `haze` exits with a nonzero status. The action's inputs are:
+A nonzero exit from `haze` fails the step. The action accepts these inputs:
 
 | Input | Default | Meaning |
 |---|---|---|
-| `files` | none | Files to check, separated by spaces. Glob patterns such as `models/*.hz` work. Without `files`, the action only installs `haze`, for later steps to use. |
+| `files` | none | Space-separated paths or glob patterns such as `models/*.hz`. Omit this input to install `haze` without running it. |
 | `args` | none | Extra options for `haze`, such as `--json` or `--states 5000`. |
 | `version` | `latest` | The release to install, such as `v0.1.0`. |
 | `token` | `github.token` | The token used to download the release. |
 
-It sets one output, `version`, the release it installed. It runs on Linux and Windows runners on
-x86-64, and on macOS runners on Apple silicon.
+The tag in `uses:` selects the action code. To pin the checker as well, set the `version`
+input. The `version` output identifies the release the action installed. Supported runners are
+x86-64 Linux and Windows, and Apple silicon macOS.
 
 ## Other CI systems
 
-Elsewhere, use the Docker image or the install script. With Docker:
+To check a model with Docker, mount the directory containing it at `/work`:
 
 ```sh
 docker run --rm -v "$PWD:/work" ghcr.io/ritabratamaiti/haze-lang models/payments.hz
@@ -61,17 +64,16 @@ curl -sSfL https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/insta
 ~/.local/bin/haze models/*.hz
 ```
 
-Set `HAZE_VERSION` to pin a release, so that a new version of Haze can't change your build.
+For a reproducible installation, set `HAZE_VERSION` in the install script's environment.
 
 ## Reading results from a program
 
-`haze --json` prints one JSON object per line, one for each message. Every record has `file`,
-`line`, `column`, `severity` and `message` fields, and records for results also have a `kind`
-and fields that depend on it. Numbers are exact fractions written as strings, such as `"999/1000"`,
-so they can be read without rounding.
+Read `haze --json` one line at a time. Each JSON object has `file`, `line`, `column`,
+`severity`, and `message` fields. Structured results have a `kind` field that identifies the
+other fields you can read. A claim's `belief` is a rational number written as a string, such
+as `"999/1000"`; parse it as a fraction to compare it without rounding.
 
-This Python script runs Haze on the model from [Your first model](Getting-Started.md) and checks
-one claim:
+This Python example reads the `usually_succeeds` claim from [Your first model](Getting-Started.md):
 
 ```python
 import json
@@ -91,20 +93,23 @@ for line in out.splitlines():
 usually_succeeds: belief 999/1000 = 0.999000
 ```
 
-The full list of fields is in [Command line and JSON](Command-Line.md#json-output).
+The example inspects one result. If you also kept the tutorial's `always_succeeds` theorem,
+the script prints the line above even though the checker rejected that theorem. In a CI job,
+check the process exit status as well. See [Command line and JSON](Command-Line.md#json-output)
+for the fields available on each result.
 [Testing real code](../examples/Conformance/README.md) uses this output to check a Python
 implementation against its model.
 
 ## Keeping checks fast
 
-Checking time depends on how many configurations the property distinguishes, how many parameter
-assignments it uses and the size of the rational numbers involved. If a model gets slow:
+If a check gets slow, start with the counts for that property. Time depends on the number of
+distinct configurations and parameter assignments, as well as the size of the fractions.
 
-- Check the `states/step` and `reachable states` figures in the output. They show which property
-  is expensive.
-- Remove state that the property doesn't need, such as a counter with no upper limit. Haze already
-  ignores variables that can't affect the property, but it can't ignore ones that do.
-- Lower the horizon of `always[k]` and `eventually[k]`, or set a smaller `explore` limit for
-  properties without a bound. A smaller limit gives a wider interval rather than a wrong answer.
-- Check fewer combinations of fuzzy parameter values. The cost grows with the number of
-  combinations.
+- Compare `states/step` on bounded properties and `reachable states` on unbounded ones. If the
+  count keeps growing, look for a clock or counter the property reads. Haze already ignores
+  variables it can show don't affect the answer.
+- Lower `k` in `always[k]` or `eventually[k]` only if a shorter check answers your question.
+  For an unbounded property, a smaller `explore` budget keeps the same question but can widen
+  the interval.
+- Count the combinations of fuzzy parameter values the property uses. Each combination adds a
+  check. If you drop candidate values, the result no longer covers them.

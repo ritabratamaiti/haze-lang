@@ -1,15 +1,16 @@
 # Design and semantics
 
-This document explains how Haze is put together and what its answers mean precisely. It's
-written for readers who know some typed functional programming and basic probability. If you
-want to learn the language rather than its internals, the
-[tutorial](../examples/Tutorial/JobWorker.hz) and the
-[language reference](Language-Reference.md) are better places to start.
+When Haze accepts a claim, its kernel has checked the types and grades of a model and
+computed bounds for the stated property. This page follows those checks from source text
+to a verdict. It assumes some typed functional programming and basic probability. For help
+writing a model, use the [tutorial](../examples/Tutorial/JobWorker.hz) or the
+[language reference](Language-Reference.md).
 
 ## Starting from Lean
 
-Haze follows the architecture of Lean 4, so it helps to recall how Lean is organized. The file
-references below point into the Lean sources that come with the pinned toolchain, under
+Haze borrows Lean 4's split between elaboration and kernel checking. The table traces a
+declaration through Lean itself. File references are relative to the pinned toolchain's
+source directory:
 `~/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean`.
 
 | Stage | In Lean | What it does |
@@ -21,23 +22,22 @@ references below point into the Lean sources that come with the pinned toolchain
 | Kernel | `addDecl` (`Lean/AddDecl.lean:229`), `lean_add_decl` (`Lean/Environment.lean:296`) | A small type checker, written in C++, checks every declaration again before it enters the environment. |
 | Driver | `processCommand`, `processCommands` (`Lean/Elab/Frontend.lean:64, 79`) | Commands are parsed and elaborated one at a time, threading the environment and collecting messages. |
 
-The important idea is the split between the elaborator and the kernel. The elaborator does
-the hard, heuristic work and may have bugs; the kernel is small and checks its output, so only
-the kernel has to be trusted.
+Name resolution, coercion insertion, and tactic execution happen before kernel checking.
+A mistake in one of those operations can produce the wrong term, but the elaborator can't
+make Lean accept an ill-typed term merely by assigning it a type.
 
 ### Why Haze has its own kernel
 
-Lean's kernel answers one question: does this term have this type? A proposition is either
-proved or it isn't. The questions Haze is built for are graded instead: how likely is it that a
-property holds, given random events and parameters that are only roughly known? Changing Lean's
-kernel to answer that would change the meaning of every existing Lean proof, and it would mean
-maintaining a fork of Lean's compiler and runtime.
+Lean's kernel checks whether a term has a stated type. For a theorem, the term is a proof
+of the proposition. A Haze claim asks a different question: with the random events and
+parameter values in this model, what are the bounds on the property? Making that a
+primitive judgment of Lean would change its proof rules and require a fork of its compiler
+and runtime.
 
-So Haze keeps the architecture and replaces what sits inside it. It has its own elaborator, an
-environment of checked declarations, and a small kernel that checks every declaration again,
-but its core language and the judgment its kernel decides are different. Because Haze is
-written in Lean, its kernel can be read, run and partly proved correct in the same system (see
-[Trust and testing](#trust-and-testing)).
+Haze instead defines its own core terms, elaborator, kernel, and environment of checked
+declarations. Lean is the implementation language for these parts and the proof language
+for some of their laws (see [Trust and testing](#trust-and-testing)). A Haze verdict isn't a
+proof term produced for Lean's kernel.
 
 ### How the parts correspond
 
@@ -48,16 +48,15 @@ written in Lean, its kernel can be read, run and partly proved correct in the sa
 | `Lean.Expr` | `Haze.Expr`, `Haze.Stmt` | Adds stochastic conditionals, random primitives, categorical choice, system state and bounded quantifiers, and drops universes and dependent types. |
 | `Lean.Declaration` | `Haze.Decl` and the records in `Haze.Env` | Adds fuzzy parameters, random nodes, transition systems, and theorems that store a belief–plausibility interval instead of a proof. |
 | The kernel type checker | `Haze.Kernel.Check` | Decides the graded judgment `Γ ⊢ e : T @ g`, described below. |
-| Kernel reduction | `Haze.Kernel.Eval`, `Haze.Kernel.Verify` | Computes exact results: a distribution monad, model checking and α-cut integration. |
+| Kernel reduction | `Haze.Kernel.Eval`, `Haze.Kernel.Verify` | Evaluates distributions, checks properties of systems, and combines parameter assignments by α-cut integration. |
 | `Lean.Environment.addDecl` | `Haze.Kernel.addDecl`, `Haze.Frontend.processDecl` | A declaration is added only after both the type checker and its semantic action succeed. |
 
 ## Grades
 
-Alongside its type, every term in Haze has a grade that records which kinds of uncertainty it
-can carry. A grade is a subset of `{prob, fuzzy, partial}`: `prob` means the term depends on a
-random choice, `fuzzy` that it depends on a fuzzy parameter, and `partial` that computing it
-might run out of fuel. Grades are ordered by inclusion, and combining two terms takes the union
-of their grades. The main rules are:
+Each term has a type and a grade. The grade is a subset of `{prob, fuzzy, partial}`: `prob`
+marks dependence on a random choice, `fuzzy` on a fuzzy parameter, and `partial` on a
+computation that might run out of fuel. `crisp` is the empty set. Inclusion orders the
+grades; the join `⊔` in the rules below is set union.
 
 ```
 Γ ⊢ lit v : T @ crisp
@@ -71,47 +70,47 @@ of their grades. The main rules are:
 Γ ⊢ choose c a b : T @ g₀ ⊔ g₁ ⊔ g₂ ⊔ prob
 ```
 
-A function call adds the function's latent grade, the uncertainty its body introduces. For a
-recursive function this depends on itself, so the kernel computes it as a least fixed point,
-starting from `partial` and iterating. The theorems `Grade.le_iff_join` and `Grade.le_top` in
-[`Haze/Theory.lean`](../Haze/Theory.lean) show that grades form a finite join-semilattice with a
-top element, which is why the iteration always stops, after at most four rounds.
+A call adds the function's *latent grade*, the uncertainty introduced by its body. A
+recursive call refers to the very grade being inferred. The kernel starts at `partial`
+and repeats inference until it reaches the least fixed point. Grades form a finite
+join-semilattice with a top element (`Grade.le_iff_join` and `Grade.le_top` in
+[`Haze/Theory.lean`](../Haze/Theory.lean)). With only three flags to add, the iteration
+stops within four rounds.
 
-You can also state the grade you expect, and the kernel holds you to it:
-`def noisy : Num @crisp := uniform(1, 3)` is rejected, because `uniform` is random.
+A grade annotation sets an upper limit. The kernel rejects
+`def noisy : Num @crisp := uniform(1, 3)` because `uniform` introduces `prob`.
 
 ## Semantics
 
 ### Exact numbers
 
-Numbers are exact rationals (Lean's `Rat`). Every probability Haze reports is either exact or,
-for large components of an unbounded property, a pair of bounds checked in exact arithmetic (see
-[Unbounded properties](#unbounded-properties)). When a
-fraction is long, messages round it and show the exact value next to it, as in
-`0.666667 (=2/3)`, and very small numbers are written in scientific notation, as in
-`≈1.37018e-8 (=1/72982849)`.
+Haze stores model numbers as Lean's `Rat`. A single probability and the endpoints of an
+interval are rational numbers. For large components of an unbounded property, the solver
+uses floating point to find candidate endpoints and rational arithmetic to check them (see
+[Unbounded properties](#unbounded-properties)). Text output may round a value and give its
+fraction next to it, as in `0.666667 (=2/3)`. For very small rounded values it uses scientific
+notation: `≈1.37018e-8 (=1/72982849)`.
 
 ### Expressions
 
-An expression denotes a finite probability distribution over outcomes, which `Haze.Kernel.M` represents
-as a list of outcomes with exact weights. An outcome is either a value or `Res.stuck`, which
-means a computation ran out of fuel and its result is unknown. Runtime faults, such as division
-by zero or a degree outside the range from 0 to 1, are reported as errors rather than treated
-as outcomes.
+`Haze.Kernel.M` represents the finite distribution of an expression as a list of outcomes
+with exact weights. An outcome is either a value or `Res.stuck` (evaluation ran out of
+fuel). A runtime fault, such as division by zero or a degree outside [0, 1], is an error
+in the model, not an outcome with an unknown value.
 
 ### Worlds
 
-Haze processes declarations in order, and they define a distribution over worlds. Each random
-node adds one value to every world, so all later references to the node see the same value.
-`observe` keeps only the worlds in which its condition holds and rescales their probabilities by
-Bayes' rule.
+A world records the values of random nodes declared so far. Extending a world with a random
+node gives one world per outcome; later references to the node in that world all read the
+same value. `observe` discards worlds that contradict its condition and renormalizes the
+remaining probabilities by Bayes' rule.
 
-The worlds aren't built once for the whole file. The front end records the parameters, nodes
-and observations, and each query has the kernel replay them (`Haze.Kernel.buildBranches`),
-including only what the query or an earlier observation can read. The rest get the unknown
-outcome without being evaluated. Twenty independent inputs with a hundred values each would
-otherwise mean 100²⁰ worlds before the first query. A node is still evaluated once when it's
-declared, with what it depends on, so its runtime errors are reported where it is written.
+The front end records parameters, nodes, and observations in declaration order. For each
+query, `Haze.Kernel.buildBranches` replays the declarations needed by the query or an earlier
+observation. Unused slots get the unknown placeholder without evaluation. Otherwise, 20
+independent inputs with 100 values each would require 100²⁰ worlds before the first query.
+Haze still evaluates a node with its dependencies when it's declared, so a runtime error
+points to that declaration even if no query reads it.
 
 ### Fuzzy parameters
 
@@ -120,11 +119,11 @@ value has a possibility between 0 and 1, and at least one has possibility 1. Haz
 random set. Drawing `α` uniformly from `(0, 1]` gives the α-cut `{v | π v ≥ α}`, the set of
 values that are still possible at level `α`.
 
-To evaluate a property, Haze goes through every joint assignment `y` of the fuzzy parameters.
-The possibility of an assignment is the smallest possibility among its values. With `y` fixed,
-the model is an ordinary finite Markov chain, and the property gets an exact interval
-`[lo y, hi y]`; the two ends differ only because of outcomes that are unknown. Haze
-then combines the assignments into a belief and a plausibility:
+Haze evaluates the property for each joint assignment `y` of the relevant parameters. The
+possibility of `y` is the smallest possibility among its values. With `y` fixed, a system is
+an ordinary Markov chain. Its result has bounds `[lo y, hi y]`. They can differ because of
+unknown outcomes, incomplete exploration, or a certified rather than exact solve. To combine
+assignments, take the smallest lower bound and largest upper bound in each α-cut:
 
 ```
 Bel = (1 / π*) · Σⱼ (αⱼ - αⱼ₊₁) · min { lo y | π y ≥ αⱼ }
@@ -135,9 +134,9 @@ Here `α₁ > α₂ > … > αₙ` are the distinct possibilities of the assignm
 is the largest possibility. `π*` is 1 unless an observation has ruled out every assignment of
 possibility 1.
 
-Two special cases make these numbers easier to read. Without fuzzy parameters, belief and
-plausibility are both just the exact probability. For a true-or-false property that depends only
-on fuzzy parameters, they are the necessity and possibility of possibility theory: in
+Without fuzzy parameters there is just one assignment. If its result is exact, both numbers
+equal the probability. For a true-or-false property that depends only on fuzzy parameters,
+the bounds give the necessity and possibility from possibility theory. In
 [`tests/basics.hz`](../tests/basics.hz), the parameter `load ≈ {50: 0.5, 70: 1, 90: 0.4}` gives
 `load > 80` a possibility of 0.4 and `load <= 80` a necessity of 0.6. In general, the pair is the
 belief and plausibility of Dempster–Shafer theory for the random set formed by combining the
@@ -145,15 +144,17 @@ belief and plausibility of Dempster–Shafer theory for the random set formed by
 
 ### Fuzzy truth
 
-A property of type `Deg` contributes its degree of truth rather than 0 or 1, so the interval
-bounds its expected degree. `and`, `or` and `not` follow whichever fuzzy logic is active.
+A `Bool` contributes 0 or 1. A `Deg` contributes its degree of truth, so the result bounds
+the *expected degree*, not the probability that the degree equals 1. `and` and `or` use the
+active fuzzy logic; `not` takes the complement of the degree.
 
 ### Systems and temporal properties
 
-A system's configuration is a world, the values of its state variables, and whether it has
-crashed. Each step runs the step block; a failed `assert` crashes the system, and a crashed
-configuration never changes again. The kernel computes the exact distribution of
-configurations one step at a time and merges configurations that are equal. On top of that:
+A configuration consists of a world, the values of the system's state variables, and a
+crash flag. Each step executes the step block. A failed `assert` sets the flag and leaves
+the system in that configuration for all later steps. The kernel advances the distribution
+one step at a time, adding the probabilities of equal configurations. What it tracks along
+the way depends on the property:
 
 - `after[k] φ` is the expected degree of `φ` at step `k`.
 - `always[k] φ` tracks the lowest degree of `φ` along each path from step 0 to step `k`. Paths
@@ -161,162 +162,174 @@ configurations one step at a time and merges configurations that are equal. On t
 - `eventually[k] φ` tracks the highest degree along each path. Paths that reach 1 count as
   satisfied and aren't explored further.
 
-If a path runs into an unknown outcome, the rest of that path is unknown too. It counts as a
-failure for the lower bound and as a success for the upper bound.
+For `always[k]` and `eventually[k]`, two paths must agree on their running minimum or
+maximum as well as their configuration before they can merge. If execution reaches an
+unknown outcome, Haze keeps whatever the prefix already establishes. For the remaining
+behavior it takes the worst case for the lower bound and the best case for the upper bound.
 
 ### Unbounded properties
 
-`always φ` and `eventually φ` without a bound, and `steps until φ`, are about the whole infinite
-run. For these, the kernel first explores every reachable configuration breadth first
-(`Haze.Kernel.Checker.explore`), giving a finite Markov chain, and then solves linear equations
-on it.
+`always φ`, `eventually φ`, and `steps until φ` place no bound on run length. The kernel
+doesn't approximate them by checking a large number of steps. `Haze.Kernel.Checker.explore`
+searches the reachable configurations breadth first, up to the exploration budget. The
+checker solves equations on the finite graph it found.
 
-For a `Bool` property, `eventually φ` is the probability `x_s` of reaching a state where `φ`
-holds. If `h_s` is the probability that `φ` holds in state `s` (it can be random), then
-`x_s = h_s + (1 - h_s) Σ_t P(s, t) x_t`. `always φ` is one minus the probability of reaching a
-state where `φ` fails. For a `Deg` property, `eventually` is the expected highest degree along
-the run and `always` the expected lowest. Both reduce to reachability by the layer-cake formula
-`E[X] = Σⱼ (θⱼ - θⱼ₋₁) P(X ≥ θⱼ)`, where the `θⱼ` are the degrees the property takes, so one
-system is solved for each `θⱼ`. The expected number of steps until `φ` holds solves
-`y_s = c_s (1 + Σ_t P(s, t) y_t)`, where `c_s` is the probability that `φ` doesn't hold in `s`;
-it is infinite from states where, with positive probability, `φ` never holds, and graph search
-finds those exactly.
+**Reachability.** For a `Bool` property, let `x_s` be the probability of eventually reaching
+`φ` from state `s`. The test of `φ` can itself be random. If it holds in `s` with probability
+`h_s`, then `x_s = h_s + (1 - h_s) Σ_t P(s, t) x_t`: either it holds now, or the next state
+gets a chance. `always φ` is one minus the probability of ever reaching a failure.
 
-`Haze.Kernel.Solve.solve` handles these systems. States that can't reach a positive right-hand
-side have value 0, found by graph search. The rest are split into strongly connected
-components, which are solved from the ones that can't reach any other component to the ones
-that can, so each component only needs the values of components already solved. A component of
-up to 120 states is solved exactly by Gauss–Jordan elimination over the rationals.
+For a `Deg` property, `eventually` takes the expected highest degree along the run, and
+`always` the expected lowest. The layer-cake formula `E[X] = Σⱼ (θⱼ - θⱼ₋₁) P(X ≥ θⱼ)`
+reduces the expectation to threshold probabilities. The checker solves a reachability
+problem for each degree `θⱼ` the property takes.
 
-Exact elimination on a larger component would take too long, so Haze solves it in floating
-point and then certifies the answer. The floating-point solution comes from an LU factorization
-of the band of `I - A`, which is cheap because breadth-first numbering keeps the band narrow
-(and is safe without pivoting because `I - A` is a nonsingular M-matrix). Haze then moves the
-solution down and up along a vector `v` with `(I - A) v ≈ 1`, rounds the results to multiples
-of 2⁻⁶⁴, and checks in exact arithmetic that the lower vector `l` satisfies `F l ≥ l` and the
-upper vector `u` satisfies `F u ≤ u`, where `F x = b + A x`. Since `F` is monotone and its
-iterates converge to the unique solution `x*` from any starting point, these inequalities prove
-`l ≤ x* ≤ u`. Floating-point error can only make the check fail, in which case Haze widens the
-bounds and tries again, falling back to the trivial bounds. It never makes a bound wrong. This is
-the idea behind optimistic value iteration (Hartmanns and Kaminski, 2020).
+**Expected steps.** If `c_s` is the probability that `φ` does not hold in state `s`, the
+expected time satisfies `y_s = c_s (1 + Σ_t P(s, t) y_t)`. A positive probability of never
+reaching `φ` makes the expectation infinite. Graph search identifies the states for which
+the explored transitions already establish this.
 
-Exploration stops once `explore` states are known. States found but not expanded are treated as
-unknown, exactly like outcomes that ran out of fuel: they count as failures for the lower bound
-and as successes for the upper bound. This makes systems with infinitely many states usable,
-with a result that is always sound and is tight when the unexplored states are unlikely.
+**Solving a component.** `Haze.Kernel.Solve.solve` uses graph search to assign 0 to states
+that can't reach a positive right-hand side. It splits the rest into strongly connected
+components and solves them in reverse topological order: the values needed from successor
+components are already known. Up to 120 states per component, it uses Gauss–Jordan
+elimination over the rationals.
+
+For a larger component Haze first seeks a floating-point solution using an LU factorization
+of the band of `I - A`. Breadth-first numbering tends to keep the band narrow; a nonsingular
+M-matrix such as `I - A` permits factorization without pivoting. The solver shifts its
+solution down and up along a vector `v` with `(I - A) v ≈ 1` and rounds the candidates to
+multiples of 2⁻⁶⁴.
+
+Haze then checks two inequalities in exact arithmetic: `F l ≥ l` for the lower vector and
+`F u ≤ u` for the upper vector, where `F x = b + A x`. Since `F` is monotone and its
+iterates converge to the unique solution `x*`, the inequalities establish `l ≤ x* ≤ u`.
+If rounding spoils a check, Haze widens the bounds and tries again, using the trivial
+bounds if necessary. The certificate, not the floating-point estimate, is what justifies
+the interval (compare optimistic value iteration, Hartmanns and Kaminski, 2020).
+
+**Exploration budget.** When the search reaches its `explore` budget, states found but
+not expanded have unknown successors. For a probability, the checker allows for both failure
+and success beyond them. This can give useful bounds even on an infinite state space if
+little probability reaches the unexplored part. For expected time the distinction matters:
+an unknown continuation can leave the upper expectation infinite.
 
 ### Parallel checking
 
-The kernel is pure, so independent work can run on separate Lean tasks without changing any
-result. The parameter assignments of a query are checked in parallel. Within an assignment,
-frontiers of 64 or more configurations, breadth-first levels and the property's value in each
-state are computed in parallel chunks whose results are joined in their original order. When the
-frontier is small, which is common for systems with few states but many random choices per step,
-the first point in a step that splits into eight or more outcomes runs the rest of the step
-for each outcome in parallel instead (`Haze.Kernel.M.bindSplit`). A query with four or more parameter assignments
-doesn't split steps, since its assignments already keep the cores busy.
+Each parameter assignment is independent, so the kernel can check assignments on separate
+Lean tasks. Within an assignment it can distribute large frontiers (64 or more
+configurations), breadth-first levels, and per-state property evaluations across tasks.
+It joins the results in their original order.
+
+A system with few states may still have many random choices in one step. With a small
+frontier, `Haze.Kernel.M.bindSplit` looks for the first split into eight or more outcomes
+and runs the remainder of the step for each outcome in parallel. For a query with four or
+more parameter assignments, the kernel uses assignment-level parallelism without splitting
+steps this way.
 
 The benchmarks in [`bench`](../bench) cover these cases; `python scripts/bench.py` times them.
 On a 20-thread laptop, the model with 81 parameter assignments went from 37 to 6.5 seconds and
 the one with 4,096 random choices per step from 4.6 to 2.1 seconds. A model with a long horizon
 on a small chain doesn't benefit, because each step depends on the one before.
 
-Haze doesn't use the GPU. Almost all the time goes into running step programs, with branching
-and exact rational arithmetic, and that kind of work suits CPU cores rather than a GPU. The one
-GPU-friendly part, the floating-point solve, takes a small share of the time. Because its
-answer is certified afterwards, a GPU solver could be added later without trusting it.
+The released checker runs on CPUs. In these models, branching step programs and exact
+rational arithmetic account for most of the work; the floating-point solve takes a small
+share. A different numerical solver, including one running on a GPU, would still have to
+produce bounds that pass the same rational checks.
 
 ### Probability-weighted tests
 
-`#tests` needs the runs of a system, not just its distribution of configurations, so the kernel
-can record random decisions while it executes a step (`ECtx.trace`). Each assignment, `let`,
-`if`, `match` and `assert` whose term can make a random choice appends what it decided to the
-state. Recording is off for every other query, and when it is on it only keeps apart runs that
-made different decisions; the probability of each configuration is unchanged.
+For most queries the checker can merge runs that reach the same configuration. `#tests`
+also needs to know which decisions to replay. It enables `ECtx.trace` during a step:
+assignments, `let`, `if`, `match`, and `assert` record their decision when their term can
+make a random choice. This distinguishes runs with different decisions without changing
+the total probability of the configuration. Other queries leave tracing off.
 
-`Haze.Kernel.Checker.weightedRuns` is a best-first search over partial runs, kept in a heap
-ordered by probability. Extending a run multiplies its probability by a factor of at most 1, so
-when a complete run is taken from the heap, no run still in the heap, and no extension of one,
-can be more likely. Complete runs therefore come out in exactly decreasing order of
-probability, and equally likely runs in the order they were found, which keeps the output
-deterministic. The search stops after the requested number of runs and enough failing runs, or
-after 200,000 expansions.
+`Haze.Kernel.Checker.weightedRuns` keeps partial runs in a heap, most probable first.
+Extending a run multiplies its probability by at most 1. When the search takes a completed
+run from the heap, no queued run or extension can outrank it. Ties follow discovery order.
+The search stops once it has the requested suite and enough failing examples, if it exhausts
+the runs, or after 200,000 partial-run expansions.
 
-The statistical test is a one-sided binomial test. For a failure rate `q`, Haze finds the
-smallest number of runs `n`, and for it the smallest allowance `c`, with
-`P(Bin(n, q) > c) ≤ 10⁻⁶` and `P(Bin(n, q₂) > c) ≥ 0.99`, where `q₂` is twice `q` (or halfway to
-1). These tail probabilities are computed in floating point; the test only sizes checks of
-other code, so it doesn't affect any result Haze proves.
+The statistical plan uses a one-sided binomial test for independent runs. For a modeled
+failure probability `q`, Haze seeks the smallest run count `n` and, for that count, the
+smallest failure allowance `c` with `P(Bin(n, q) > c) ≤ 10⁻⁶` and `P(Bin(n, q₂) > c) ≥ 0.99`.
+Here `q₂` is twice `q` if `q < 1/2` and halfway from `q` to 1 otherwise. These floating-point
+tail calculations size a test of other code. They don't enter a model's theorem or claim
+verdict.
 
 ### Keeping state spaces small
 
-Before checking a property, Haze works out which global variables the property can possibly
-read, directly or through node definitions, function calls and the system's initialization and
-step (`Haze.Kernel.relevantGlobals`). Only those variables are built into the worlds, and worlds
-that become equal are merged. The result doesn't change, since the property can't see the
-variables that were dropped, but there are far fewer states to explore.
+`Haze.Kernel.relevantGlobals` follows reads through node definitions, function calls, and
+the system's initialization and step. When building worlds, the checker needs only globals
+reachable from those reads or an earlier observation. It can merge worlds that differ only
+in values the check can't see.
 
-The same applies to fuzzy parameters. A parameter that neither the property nor an observation
-reads doesn't change any assignment's result, and because its possibility distribution is
-normal, every α-cut contains at least one of its values. The minimum and maximum over an α-cut
-are therefore the same with or without it, and Haze doesn't split on it.
+If neither the property nor an observation depends on a fuzzy parameter, its value cannot
+affect the per-assignment result. Its possibility distribution is normal, so every α-cut
+contains at least one of its values. Omitting that parameter leaves the minimum and maximum
+for each cut unchanged.
 
-State variables get the classic cone-of-influence reduction from model checking
-(`Haze.Kernel.coneOfInfluence`). A state variable depends on the variables read by the
-expressions assigned to it, by the local definitions those expressions use, and by the
-conditions of the `if`, `match` and random choices around the assignment. The cone of a property
-is the set of variables it reads, closed under these dependencies. Variables that an `assert`
-reads are always in the cone, since a crash affects everything, and so are the variables that a
-function call in an assignment depends on, since a call can run out of fuel. Assignments to the
-other variables are removed from the step (`Haze.Kernel.sliceStep`), and those variables stay at
-a placeholder value that nothing reads. A clock or a counter that a property never reads no longer splits its configurations.
+For state variables, `Haze.Kernel.coneOfInfluence` starts with the variables the property
+reads and follows dependencies to closure. It includes the expressions assigned to a
+variable, their local definitions, and the `if`, `match`, and random choices that control
+the assignment. It keeps variables needed by an `assert`, since an assertion can crash the
+system. It also keeps dependencies of function calls in assignments, since a call can run
+out of fuel.
+
+`Haze.Kernel.sliceStep` removes assignments to the other variables, which stay at an unread
+placeholder value. Two configurations can then merge even if, for example, an irrelevant
+clock would have shown different times.
 
 ### Claims and theorems
 
-A claim without a bound is always accepted, and Haze records its interval. A claim
-`with prob >= q` is accepted when `q ≤ Bel`, and one `with prob <= q` when `Pl ≤ q`. A theorem is
-accepted only when `Bel = 1`, which means it holds on every path of positive probability, for
-every parameter assignment of positive possibility, with no unknown outcomes.
+A claim without a bound records the interval without testing a threshold. For
+`with prob >= q` the checker requires `q ≤ Bel`; for `with prob <= q` it requires `Pl ≤ q`.
+A theorem requires `Bel = 1`: at each assignment of positive possibility the property holds
+with probability 1, with no unresolved outcome that could lower the result. For a bounded
+Boolean property, this rules out every failing path of positive probability. For unbounded
+reachability, probability 1 means *almost surely*, not necessarily on every infinite path.
 
-A property `φ given ψ` is a conditional probability. For each parameter assignment, Haze
-computes `N`, the probability that `ψ` and `φ` both hold, and `C`, the probability that `ψ`
-holds and `φ` doesn't, each as an interval because of unknown outcomes. The result is the
-interval from `N.lo / (N.lo + C.hi)` to `N.hi / (N.hi + C.lo)`, the least and most favorable
-ratios, and these per-assignment intervals are then combined as above. Both are evaluated at the
-same step, which is why `given` is limited to `after[k]` and properties without a temporal
-operator.
+For a Boolean conditional property `φ given ψ`, let `N` be the probability that `ψ` and `φ`
+both hold and `C` the probability that `ψ` holds but `φ` doesn't. The ratio is `N / (N + C)`.
+Within each parameter assignment, unknown outcomes may give intervals for `N` and `C`.
+The least and most favorable ratios are `N.lo / (N.lo + C.hi)` and `N.hi / (N.hi + C.lo)`;
+if a denominator is zero, the corresponding endpoint defaults to 0 or 1. A condition known
+to be impossible for any surviving assignment is an error. For a `Deg` property the same
+calculation weights `N` by the degree of `φ` and `C` by its complement. Haze combines the
+per-assignment intervals as above. Both `φ` and `ψ` must refer to the same step, so `given`
+is limited to `after[k]` and properties without a temporal operator.
 
-When a theorem or a `with prob >=` bound fails, Haze reports the first configuration that
-violates the property, taken from a parameter assignment whose own result breaks the bound. If
-the property starts with `forall` quantifiers or conjunctions, it also reports values for the
-quantified variables that make it false. When a `with prob <=` bound fails, a violating
-configuration would be one where the property is false, which says nothing useful, so Haze
-instead looks for a configuration where it holds, as a counterexample to the negated property:
-`after[k] ¬φ` for `after[k] φ`, and `always[k] ¬φ` for `eventually[k] φ`.
+For a rejected theorem or `with prob >=` claim, Haze reports the first failing configuration
+it finds, using an assignment whose result breaks the bound. For leading `forall`
+quantifiers or conjunctions, the report can include values that falsify the body.
+For a rejected `with prob <=` claim, a useful witness is a configuration where the event
+*happens*. Haze searches for a counterexample to the negated property, such as `after[k] ¬φ`
+for `after[k] φ` or `always[k] ¬φ` for `eventually[k] φ`. A bound may fail without a
+concrete witness; the comparison uses the interval, not the example.
 
 ## Trust and testing
 
-The trusted part of Haze is the kernel in [`Haze/Kernel`](../Haze/Kernel), about 2,000 lines
-of Lean including documentation. Floating-point code runs inside it only to propose bounds,
-which the kernel then checks in exact arithmetic. `Haze.Kernel.addDecl` re-checks every type and grade that the
-elaborator produces, so a mistake in the elaborator can't slip an ill-typed or wrongly graded
-declaration past it.
+The trusted kernel in [`Haze/Kernel`](../Haze/Kernel) is about 2,000 lines of Lean including
+documentation. `Haze.Kernel.addDecl` rechecks types and grades rather than relying on the
+elaborator's judgments. For numerical bounds the kernel checks rational inequalities; it
+doesn't trust a floating-point solver's convergence alone.
 
-Some of the kernel's foundations are proved in Lean. [`Haze/Theory.lean`](../Haze/Theory.lean)
-proves, using only Lean's standard axioms, the lattice laws that latent-grade inference relies
-on, and the algebraic laws of the fuzzy connectives the evaluator uses: commutativity, units,
-the bound by `min`, and De Morgan duality.
+[`Haze/Theory.lean`](../Haze/Theory.lean) proves properties of the definitions the checker
+executes, using only Lean's standard axioms. These include the lattice laws for latent-grade
+inference and laws for the fuzzy connectives: commutativity, units, the bound by `min`, and
+De Morgan duality for the Gödel and Łukasiewicz connectives. These proofs do not establish
+correctness of the entire checker.
 
-The rest is tested. Every file in [`tests`](../tests) and [`examples`](../examples) is a golden
-test (see the [test suite](../tests/README.md)), and many expected results were checked by hand:
-2/3 for the Monty Hall problem, a posterior of 19/118 after a positive medical test, a necessity
-and possibility pair, a Łukasiewicz implication, a 0.19³ chance of giving up after three retries,
-a stale-read risk of 0.128, and a root-cause posterior of 567/955. The models in
-[`examples/Gallery`](../examples/Gallery) are also checked against independent calculations by
-[`scripts/verify_gallery.py`](../scripts/verify_gallery.py). The test
-[`tests/systems_and_conditioning.hz`](../tests/systems_and_conditioning.hz) covers the
-reductions above, including a dependency chain long enough to catch a closure that stops
-early.
+The [test suite](../tests/README.md) compares every `.hz` file in [`tests`](../tests) and
+[`examples`](../examples) with its expected output. Hand-checked results include 2/3 for
+Monty Hall, a posterior of 19/118 after a positive medical test, a necessity and possibility
+pair, a Łukasiewicz implication, a 0.19³ probability of giving up after three failed attempts,
+a stale-read risk of 0.128, and a root-cause posterior of 567/955.
+[`scripts/verify_gallery.py`](../scripts/verify_gallery.py) also compares the models in
+[`examples/Gallery`](../examples/Gallery) with independent calculations.
+[`tests/systems_and_conditioning.hz`](../tests/systems_and_conditioning.hz) exercises the state
+reductions, including a dependency chain long enough to expose a closure that stops early.
 
 ## References
 

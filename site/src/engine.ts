@@ -20,6 +20,7 @@ export class Engine {
   onState(f: (s: EngineState, detail?: string) => void) {
     this.listeners.push(f);
     f(this.state);
+    return () => { this.listeners = this.listeners.filter(listener => listener !== f); };
   }
 
   private set(s: EngineState, detail?: string) {
