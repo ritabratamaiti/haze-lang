@@ -40,3 +40,25 @@ test("the walkthrough's media and accessible text travel with the site", () => {
   assert.match(read("./dist/demo/payment-demo.vtt"), /^WEBVTT/);
   assert.match(html, /243\/2500/);
 });
+
+test("the published MP4 contains both a picture and a soundtrack", () => {
+  const mp4 = readFileSync(new URL("./dist/demo/payment-demo.mp4", import.meta.url));
+  function boxes(bytes, type) {
+    const matches = [];
+    for (let pos = 0; pos < bytes.length;) {
+      const short = bytes.readUInt32BE(pos);
+      const header = short === 1 ? 16 : 8;
+      const size = short === 1 ? Number(bytes.readBigUInt64BE(pos + 8)) : short || bytes.length - pos;
+      assert.ok(size >= header && pos + size <= bytes.length, "invalid MP4 box");
+      if (bytes.toString("ascii", pos + 4, pos + 8) === type)
+        matches.push(bytes.subarray(pos + header, pos + size));
+      pos += size;
+    }
+    return matches;
+  }
+  const handlers = ["moov", "trak", "mdia", "hdlr"]
+    .reduce((parents, type) => parents.flatMap(parent => boxes(parent, type)), [mp4])
+    .map(handler => handler.toString("ascii", 8, 12));
+  assert.ok(handlers.includes("vide"), "the screen recording is missing");
+  assert.ok(handlers.includes("soun"), "the narration track is missing");
+});

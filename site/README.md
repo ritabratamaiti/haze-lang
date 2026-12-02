@@ -25,9 +25,9 @@ node build.mjs --serve           # builds dist/ and serves it on http://localhos
   output use the full script. See `content/blog/bold-play.md`.
 - `src/` is the browser code: the editor, engine worker, results, share links and the
   payment experiment. The trace shows one possible history; the probability includes all histories.
-- `content/demo/` holds the captioned screen recording, poster, optional caption track and
+- `content/demo/` holds the screen recording with English narration and burned-in captions, its poster, caption track and
   animated Haze icon. `/demo/` has a transcript and a direct download. `npm run test:pages`
-  checks the static gallery, initial readout and walkthrough after a build.
+  checks the static gallery, initial readout and walkthrough after a build, including the MP4's video and audio tracks.
 
 The site uses relative links only, so it works at any path. The Website workflow deploys it to
 Cloudflare Pages at https://haze-lang.pages.dev/; see [Releasing](../docs/Releasing.md#the-website).

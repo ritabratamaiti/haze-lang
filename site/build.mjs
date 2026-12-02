@@ -217,11 +217,11 @@ page("", layout({ root: "./", path: "", canonical: "", title: "Haze · Probabili
 page("demo", layout({ root: "../", path: "demo/", canonical: "demo/", title: "A payment retry in Haze · Demo", script: "docs",
   description: "Watch a payment retry, reuse its key, then edit and run the same Haze source in the playground.",
   body: `<article class="wrap directory watch"><header class="page-head"><h1>A payment retry in Haze</h1>
-    <p>A screen recording of the checker running in the browser. The captions are part of the picture; sound is not required.</p></header>
-    <video width="1280" height="720" controls playsinline preload="metadata" poster="poster.jpg" aria-label="Payment retry demonstration">
-    <source src="payment-demo.mp4" type="video/mp4"><track kind="captions" src="payment-demo.vtt" srclang="en" label="English">
+    <p>Watch the payment retry with English narration, or follow the captions with the sound off.</p></header>
+    <video width="1280" height="720" controls playsinline preload="metadata" poster="poster.jpg?edition=narrated" aria-label="Narrated payment retry demonstration">
+    <source src="payment-demo.mp4?edition=narrated" type="video/mp4"><track kind="captions" src="payment-demo.vtt?edition=narrated" srclang="en" label="English">
     <a href="payment-demo.mp4">Download the video</a></video>
-    <p><a href="../#retry-heading">Try the experiment</a> · <a href="payment-demo.mp4" download>Download the MP4</a></p>
+    <p><a href="../#retry-heading">Try the experiment</a> · <a href="payment-demo.mp4?edition=narrated" download="haze-payment-retry-narrated.mp4">Download the narrated MP4</a></p>
     <details class="contents"><summary>Text version</summary><p>Each request and reply has an independent 10% chance of getting lost.
     The client can try three times. If the first payment succeeds but its reply is lost, the retry can charge the card again.
     The chance of two or more charges is 9.72%.</p><p>With the same idempotency key on every attempt, Haze returns zero.
