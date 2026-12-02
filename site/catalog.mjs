@@ -37,7 +37,7 @@ export const examples = [
 export const docSections = [
   ["Getting started", [
     ["installation", "Install Haze", "docs/Installation.md", "Get a binary for your machine or build the checker with Lean."],
-    ["first-model", "Your first model", "docs/Getting-Started.md", "Write a worker with a retry limit and check whether its job finishes."],
+    ["first-model", "Your first model", "docs/Getting-Started.md", "Give a client three attempts and check whether its call succeeds."],
     ["results", "Read a result", "docs/Reading-Results.md", "Find the probability, bound or counterexample for each declaration."]]],
   ["Using the checker", [
     ["agents", "Coding agents", "docs/Agent-Quickstart.md", "Give an agent the same two delivery attempts under two different assumptions."],

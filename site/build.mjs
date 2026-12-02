@@ -283,7 +283,7 @@ for (const [i, d] of rendered.entries()) {
 page("docs", layout({ root: "../", path: "docs/", canonical: "docs/", title: "Documentation · Haze", script: "docs",
   description: "Documentation for Haze: installation, a first model, guides, the language reference and how Haze compares with other tools.",
   body: `<div class="wrap directory"><header class="page-head"><h1>Haze manual</h1>
-  <p>For Haze 0.1. Start with <a href="first-model/">a job worker</a>. If you already have a model, <a href="results/">read the checker output</a>.</p></header>
+  <p>For Haze 0.1. Start with <a href="first-model/">a client that tries a call three times at most</a>. If you already have a model, <a href="results/">read the checker output</a>.</p></header>
   ${DOC_SECTIONS.map(([section, pages]) => `<section><h2>${section}</h2><dl class="register">${pages.map(([id,label,,summary]) => `<dt><a href="${id}/">${esc(label)}</a></dt><dd>${esc(summary)}</dd>`).join("")}</dl></section>`).join("")}
   </div>` }));
 
