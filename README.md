@@ -19,6 +19,16 @@ client can meet its delivery target and still charge twice if a reply gets lost.
 requirements in the model: Haze computes the delivery probability and shows the retry that
 causes the second charge.
 
+**Using a coding agent?** Give it the retry policy and ask it to check “never charge twice.”
+The [agent quickstart](https://haze-lang.pages.dev/docs/agents/) starts with a complete model.
+[Made with Haze](https://haze-lang.pages.dev/made-with-haze/) has the independently released
+skills, MCP server, edit hooks, GitHub Action and Oracle forecasting system.
+
+Two Haze reports have shipped upstream: the go-retry maintainer fixed the Fibonacci sequence in
+[PR #55](https://github.com/sethvargo/go-retry/pull/55) for [v0.6.0](https://github.com/sethvargo/go-retry/releases/tag/v0.6.0);
+BackON's maintainer fixed Fibonacci jitter in [PR #256](https://github.com/Xuanwo/backon/pull/256)
+for [v1.7.0](https://github.com/Xuanwo/backon/releases/tag/v1.7.0).
+
 A lost packet is a random event. The packet loss *rate* may be an estimate. Haze keeps those
 separate: give the rate several possible values and say how plausible each one is. The checker
 reports what happens at each rate and compares your requirement with the resulting belief or

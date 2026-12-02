@@ -128,6 +128,7 @@ const DOC_SECTIONS = [
     ["first-model", "Your first model", "docs/Getting-Started.md", "Write a small model, check a claim and a theorem, add a rough rate, and generate tests."],
     ["results", "Reading results", "docs/Reading-Results.md", "What each number, word and note in Haze's output means, including counterexamples."]]],
   ["Guides", [
+    ["agents", "Coding agents", "docs/Agent-Quickstart.md", "Give an agent a reliability target, run an exact check, and keep it with the code."],
     ["fuzzy", "Fuzzy parameters", "docs/Fuzzy-Parameters.md", "Rates you only roughly know: choosing possibilities, and how belief and plausibility are computed."],
     ["testing", "Testing real code", "examples/Conformance/README.md", "A model as the specification of a Python client, with tests ranked by probability."],
     ["ci", "Haze in CI and scripts", "docs/CI.md", "Exit status, the GitHub Action, Docker, and reading JSON results from a program."]]],
@@ -198,7 +199,7 @@ function renderDoc(src, path, excerptSource) {
 }
 
 // ---- pages -------------------------------------------------------------------------------
-const NAV = [["play/", "Playground"], ["tour/", "Tour"], ["gallery/", "Gallery"], ["docs/", "Docs"], ["blog/", "Blog"]];
+const NAV = [["play/", "Playground"], ["tour/", "Tour"], ["gallery/", "Gallery"], ["made-with-haze/", "Made with Haze"], ["docs/", "Docs"], ["blog/", "Blog"]];
 function layout({ root, path, title, description, body, script, data, wide, canonical, image }) {
   const nav = NAV.map(([href, label]) => `<a href="${root}${href}"${path.startsWith(href) ? ' class="active" aria-current="page"' : ""}>${label}</a>`).join("");
   return `<!doctype html>
@@ -247,6 +248,7 @@ function footer(root) {
     <li><a href="${root}docs/reference/">Language reference</a></li><li><a href="${root}docs/faq/">FAQ</a></li></ul></div>
   <div><h4>Project</h4><ul>
     <li><a href="${GITHUB}">GitHub</a></li><li><a href="${GITHUB}/releases">Releases</a></li>
+    <li><a href="${root}made-with-haze/">Made with Haze</a></li>
     <li><a href="${root}blog/">Blog</a></li>
     <li><a href="${GITHUB}/blob/main/CONTRIBUTING.md">Contributing</a></li><li><a href="${GITHUB}/issues">Issues</a></li></ul></div>
 </div></footer>`;
@@ -268,11 +270,30 @@ const INSTALL = [
   ["macos", "macOS · Linux", "curl -sSfL https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.sh | sh"],
   ["windows", "Windows", "irm https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.ps1 | iex"],
   ["docker", "Docker", 'docker run --rm -v "$PWD:/work" ghcr.io/ritabratamaiti/haze-lang model.hz'],
-  ["action", "GitHub Action", "- uses: ritabratamaiti/haze-lang@v0.1.0\n  with:\n    files: models/*.hz"],
+  ["action", "GitHub Action", "- uses: ritabratamaiti/setup-haze@v0.1.0\n  with:\n    version: v0.1.0\n    files: models/*.hz"],
   ["source", "From source", "git clone https://github.com/ritabratamaiti/haze-lang\ncd haze-lang && lake build\nlake exe haze examples/payments_retry.hz"],
 ];
 
 const fields = [...new Set(GALLERY.map((e) => e.field))];
+const projects = [
+  ["haze-skills", "Haze Skills", "Ask a coding agent to model a retry policy, run Haze, and turn a failing trace into a regression test. Install just three skills in your project.", "Install the skills"],
+  ["haze-mcp", "Haze MCP", "Give an MCP client a local haze_check tool. It takes model text and returns the compiler's diagnostics and exact fractions, including rejected claims.", "Connect an MCP client"],
+  ["haze-agent-hooks", "Haze Agent Hooks", "Put a haze: comment next to the code its model describes. After an edit, the hook reminds the agent which model to recheck.", "Set up an edit reminder"],
+  ["setup-haze", "Set up Haze", "Run the same check in a pull request. Pin the checker version, point the GitHub Action at your models, and a rejected requirement fails the job.", "Copy the CI workflow"],
+];
+const owned = name => `https://github.com/ritabratamaiti/${name}`;
+const upstream = `<div class="upstream-proof">
+  <h2>Two Haze reports turned into released fixes</h2>
+  <p>In go-retry, a Fibonacci timer skipped the second one-second wait.
+  The maintainer <a href="https://github.com/sethvargo/go-retry/pull/55">merged the fix</a> for
+  <a href="https://github.com/sethvargo/go-retry/issues/54">report #54</a> and shipped it in
+  <a href="https://github.com/sethvargo/go-retry/releases/tag/v0.6.0">v0.6.0</a>.</p>
+  <p>In BackON, the retry delay grew but the random jitter stayed tied to the minimum delay.
+  The maintainer fixed <a href="https://github.com/Xuanwo/backon/issues/252">report #252</a>
+  in <a href="https://github.com/Xuanwo/backon/pull/256">PR #256</a>.
+  <a href="https://github.com/Xuanwo/backon/releases/tag/v1.7.0">v1.7.0 names the report in its release notes.</a></p>
+  <p class="small"><a href="${GITHUB}/tree/main/examples/Found">Browse the models and all 17 filed reports.</a>
+  The reports include checks against the libraries. The maintainers wrote both fixes.</p></div>`;
 const home = `
 <section class="hero"><div class="wrap hero-grid">
   <div>
@@ -280,13 +301,14 @@ const home = `
       <source media="(prefers-color-scheme: light)" srcset="images/logo-light.svg">
       <img class="hero-logo" src="images/logo-dark.svg" alt="Haze">
     </picture>
-    <h1>Check software that <span class="glow">fails some of the time</span>.</h1>
-    <p class="lede">A payment client retries after a lost reply. Does the payment go through?
-    Can a retry charge twice for the same payment? Write the retry policy and both requirements in Haze.
-    It computes the delivery probability and shows the sequence that produces a second charge.</p>
+    <h1>Your agent wrote the retry. <span class="glow">Now check it.</span></h1>
+    <p class="lede">A coding agent can use Lean to prove that a sort returns an ordered list.
+    It can use Haze to check a different promise: retrying a payment should never charge the customer twice.</p>
+    <p>Give each message a 10% chance of getting lost. With up to three attempts, this model charges
+    the customer more than once <strong>9.72%</strong> of the time. Turn on the idempotency key and it drops to zero.</p>
     <div class="cta">
-      <a class="btn primary big" href="#try-it">Try it in your browser</a>
-      <a class="btn big" href="tour/">Take the tour</a>
+      <a class="btn primary big" href="play/#code=${playHash(heroSrc("0.1", false))}">Run the retry model</a>
+      <a class="btn big" href="made-with-haze/#agents">Use Haze with your agent</a>
       <a class="btn big" href="#install">Install</a>
     </div>
     <p class="muted small">Haze 0.1 is experimental. <a href="docs/ci/">Pin a release for CI.</a></p>
@@ -303,8 +325,12 @@ const home = `
       <div id="hero-exact"><span class="exact">${esc(HERO["10:false"])}</span></div>
       <div class="sim" id="hero-sim"></div>
     </div>
-    <p class="small"><a id="hero-play" href="play/?example=retry-bug">Open this model in the playground →</a></p>
+    <p class="small"><a id="hero-play" href="play/#code=${playHash(heroSrc("0.1", false))}">Open this model in the playground →</a></p>
   </div>
+</div></section>
+
+<section class="proof-section"><div class="wrap">${upstream}
+  <p><a href="made-with-haze/">Made with Haze: agent tools, CI and executable forecasts →</a></p>
 </div></section>
 
 <section id="try-it"><div class="wrap">
@@ -380,9 +406,30 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(join(DIST, "assets"), { recursive: true });
 const page = (dir, html) => { mkdirSync(join(DIST, dir), { recursive: true }); writeFileSync(join(DIST, dir, "index.html"), html); };
 
-page("", layout({ root: "./", path: "", canonical: "", title: "Haze: check software that fails some of the time", script: "home",
-  description: "Check software guarantees under uncertain failure rates. Haze computes probabilities and certified bounds, shows counterexamples and generates tests you can replay against code.",
+page("", layout({ root: "./", path: "", canonical: "", title: "Haze: a model checker for coding agents and the people who use them", script: "home",
+  description: "Give your coding agent a retry policy and a reliability target. Haze checks the odds, returns counterexamples, and generates tests. Try the payment model in your browser.",
   body: home, data: { presets: PRESETS, hero: HERO, features } }));
+page("made-with-haze", layout({ root: "../", path: "made-with-haze/", canonical: "made-with-haze/",
+  title: "Made with Haze · Projects and agent tools", script: "docs",
+  description: "Install Haze agent skills, MCP, edit hooks and GitHub Actions. Run Haze Oracle's release decision and real-data forecasts.",
+  body: `<div class="wrap made"><h1>Made with Haze</h1>
+  <p class="lede">Start with a checked question. Run it in your editor, keep it in CI, or use it to decide what evidence to collect next.</p>
+  <section id="agents"><h2>Give your agent the checker</h2>
+  <p>Try this prompt: <strong>“Two delivery attempts each succeed 90% of the time. Check whether we meet a 99% target if they're independent. Then make both depend on one connection.”</strong>
+  The answers are 99% and 90%. The difference is whether the model draws once or twice.
+  <a href="../docs/agents/">Run the agent quickstart.</a></p>
+  <div class="project-grid">${projects.map(([repo, name, desc, cta]) => `<article class="project-card"><h3>${name}</h3>
+    <p>${esc(desc)}</p><a href="${owned(repo)}">${cta} →</a> · <a href="${owned(repo)}/releases/tag/v0.1.0">Release</a></article>`).join("")}</div></section>
+  <section id="oracle"><h2>Haze Oracle</h2>
+  <p class="lede">Three reviewers each sign on time 90% of the time. If they work independently, at least two sign with
+  <strong>97.2%</strong> probability. If all three wait on the same build, it's <strong>90%</strong>.
+  Oracle doesn't vote on the two answers. It asks for the build configuration.</p>
+  <p>Agents write the mechanisms in Haze. Oracle runs them, records the evidence, and keeps each forecast available for replay.
+  Its <a href="${owned("haze-oracle")}/tree/v0.1.0/examples/bike-demand">DC bikeshare case</a> includes all 4,376 held-out
+  forecasts: Brier score 0.03428 versus 0.03870 for logistic regression. A separate histogram booster did better at 0.03356. Lower is better.</p>
+  <a class="btn primary" href="${owned("haze-oracle")}">Run Oracle</a>
+  <a class="btn" href="${owned("haze-oracle")}/releases/tag/v0.1.0">Download v0.1.0</a></section>
+  <section>${upstream}</section></div>` }));
 page("play", layout({ root: "../", path: "play/", canonical: "play/", title: "Playground · Haze", script: "play", wide: true,
   description: "Write and check Haze models in your browser.",
   body: `<h1 class="sr-only" style="position:absolute;left:-9999px">Haze playground</h1><div class="widget" id="playground"><noscript><div class="noscript wrap">The playground needs JavaScript.</div></noscript></div>`,
@@ -546,11 +593,12 @@ for (const f of ["icon-dark.svg", "icon-light.svg", "logo-dark.svg", "logo-light
 mkdirSync(join(DIST, "engine"), { recursive: true });
 for (const f of ["haze.mjs", "haze.wasm"]) cpSync(join(ENGINE, f), join(DIST, "engine", f));
 writeFileSync(join(DIST, ".nojekyll"), "");
+cpSync(join(SITE, "public", "llms.txt"), join(DIST, "llms.txt"));
 // the 404 page is served at any depth, so its links are absolute
 writeFileSync(join(DIST, "404.html"), layout({ root: "/", path: "", title: "Page not found · Haze", script: "docs",
   description: "This page doesn't exist.",
   body: `<div class="wrap" style="padding:80px 0"><h1>Page not found</h1><p class="lede">There's no page at this address. Try the <a href="/">home page</a>, the <a href="/docs/">documentation</a> or the <a href="/play/">playground</a>.</p></div>` }));
-const pages = ["", "play/", "tour/", "gallery/", "docs/", ...DOCS.map((d) => `docs/${d.id}/`), "blog/", ...POSTS.map((p) => `blog/${p.slug}/`)];
+const pages = ["", "play/", "tour/", "gallery/", "made-with-haze/", "docs/", ...DOCS.map((d) => `docs/${d.id}/`), "blog/", ...POSTS.map((p) => `blog/${p.slug}/`)];
 writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(DIST, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}sitemap.xml\n`);
 

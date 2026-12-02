@@ -1,0 +1,17 @@
+# Haze
+
+> Haze is a source-available language implemented in Lean 4 for checking finite stochastic models with uncertain parameters. Results describe the supplied program and assumptions.
+
+## Start here
+- [Coding-agent quickstart](https://haze-lang.pages.dev/docs/agents/): two independent deliveries versus one shared connection.
+- [Stable language reference](https://haze-lang.pages.dev/docs/reference/): syntax for the public checker.
+- [CLI and JSON](https://haze-lang.pages.dev/docs/cli/): run `haze --json model.hz` and preserve rejected claims in the report.
+- [Playground](https://haze-lang.pages.dev/play/): run and edit a model without signing in.
+
+## Made with Haze
+- [Project directory](https://haze-lang.pages.dev/made-with-haze/)
+- [Skills](https://github.com/ritabratamaiti/haze-skills): model, check and test.
+- [MCP](https://github.com/ritabratamaiti/haze-mcp): local, stdio `haze_check`.
+- [Edit hooks](https://github.com/ritabratamaiti/haze-agent-hooks): link code changes to model checks.
+- [GitHub Action](https://github.com/ritabratamaiti/setup-haze): pin a checker and check models in CI.
+- [Oracle](https://github.com/ritabratamaiti/haze-oracle): executable forecasting mechanisms and paired outcome scoring.
