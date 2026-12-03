@@ -14,7 +14,9 @@ export function homePage({ modelLink, preview, install, presets, esc }) {
   <h2 id="retry-heading">One payment, up to three attempts</h2>
 </div>
   <figure class="payment-flow"><canvas hidden id="hero-canvas" role="img" aria-label="Simulated payments follow the request, reply and retry paths. A pink dot means a repeat charge."></canvas>
-    <figcaption class="flow-legend" hidden>Each dot is a payment. Pink means it was charged again. <button id="hero-motion" type="button" class="text-button">Pause animation</button><span id="flow-sample"></span></figcaption></figure>
+    <figcaption class="flow-legend" hidden><span>Each dot is a payment. Pink means it was charged again.</span>
+      <button id="hero-motion" type="button" class="text-button">Pause animation</button>
+      <div id="flow-sample"></div></figcaption></figure>
   <div class="experiment-result">
     <fieldset id="hero-controls" disabled><legend>Model assumptions</legend>
       <label for="hero-loss">Loss per message <output id="hero-loss-value" for="hero-loss">10%</output></label>

@@ -8,6 +8,26 @@ import { heroModel, samplePayment } from "./src/hero-model.mjs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const source = hash => inflateRawSync(Buffer.from(hash, "base64url")).toString();
 
+test("returning visitors get versioned styles and scripts on every page", () => {
+  const dist = new URL("./dist/", import.meta.url);
+  const checked = new Set();
+  for (const path of readdirSync(dist, { recursive: true }).filter(p => p.endsWith(".html"))) {
+    const page = path.replaceAll("\\", "/");
+    const html = read(`./dist/${page}`);
+    for (const tag of [/<link rel="stylesheet" href="([^"]+)">/, /<script type="module" src="([^"]+)">/]) {
+      const [, href] = html.match(tag);
+      const { pathname } = new URL(href, `https://haze.test/${page}`);
+      const match = pathname.match(/^\/assets\/([a-z]+)-[A-Z0-9]+(\.(?:css|js))$/);
+      assert.ok(match, `${page} uses an unversioned or misplaced UI asset: ${href}`);
+      if (checked.has(pathname)) continue;
+      checked.add(pathname);
+      const [, name, ext] = match;
+      assert.deepEqual(readFileSync(new URL(pathname.slice(1), dist)),
+        readFileSync(new URL(`assets/${name}${ext}`, dist)), `old HTML still needs ${name}${ext}`);
+    }
+  }
+});
+
 test("the initial payment readout opens the actual model that produced it", () => {
   const html = read("./dist/index.html");
   const hash = html.match(/id="hero-play" href="play\/#code=z([^"]+)"/)[1];

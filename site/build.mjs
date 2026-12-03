@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync, rea
 import { execFileSync } from "node:child_process";
 import { deflateRawSync } from "node:zlib";
 import { createServer } from "node:http";
-import { join, dirname, relative, extname, posix } from "node:path";
+import { join, dirname, basename, relative, extname, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { blockOutput, isSourceExcerpt, readEssay, readSigns, signEquation } from "./literate.mjs";
 
@@ -165,7 +165,7 @@ ${canonical !== undefined ? `<link rel="canonical" href="${SITE_URL}${canonical}
 <meta property="og:image" content="${SITE_URL}${image ?? "images/social-preview.png"}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${root}images/icon-dark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="${root}assets/styles.css">
+<link rel="stylesheet" href="${root}${uiAsset("styles.css")}">
 <link rel="alternate" type="application/rss+xml" title="Haze blog" href="${SITE_URL}feed.xml">
 </head>
 <body class="${wide ? "play-page" : ""}">
@@ -178,7 +178,7 @@ ${canonical !== undefined ? `<link rel="canonical" href="${SITE_URL}${canonical}
 <main id="main-content" tabindex="-1">${body}</main>
 ${wide ? "" : footer(root)}
 ${data ? `<script type="application/json" id="page-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>` : ""}
-<script type="module" src="${root}assets/${script}.js"></script>
+<script type="module" src="${root}${uiAsset(`${script}.js`)}"></script>
 </body>
 </html>
 `;
@@ -209,6 +209,26 @@ const home = homePage({ modelLink: `play/#code=${playHash(heroSrc("0.1", false))
 // ---- write -------------------------------------------------------------------------------
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(join(DIST, "assets"), { recursive: true });
+const entries = ["home", "play", "tour", "gallery", "docs", "essay"];
+const { metafile } = await build({
+  absWorkingDir: SITE,
+  entryPoints: { styles: "styles.css", ...Object.fromEntries(entries.map(n => [n, `src/pages/${n}.ts`])) },
+  outdir: join(DIST, "assets"), entryNames: "[name]-[hash]", loader: { ".css": "copy" }, metafile: true,
+  bundle: true, format: "esm", splitting: true, minify: true, sourcemap: false, target: "es2022", logLevel: "warning",
+});
+const uiAssets = new Map();
+for (const [file, { entryPoint }] of Object.entries(metafile.outputs)) {
+  if (!entryPoint) continue;
+  const name = basename(entryPoint, extname(entryPoint)) + extname(file);
+  uiAssets.set(name, `assets/${basename(file)}`);
+  // Previously issued HTML still refers to these unversioned paths.
+  cpSync(join(SITE, file), join(DIST, "assets", name));
+}
+function uiAsset(name) {
+  const path = uiAssets.get(name);
+  if (!path) throw new Error(`Missing browser entry: ${name}`);
+  return path;
+}
 const page = (dir, html) => { mkdirSync(join(DIST, dir), { recursive: true }); writeFileSync(join(DIST, dir, "index.html"), html); };
 
 page("", layout({ root: "./", path: "", canonical: "", title: "Haze · Probabilistic model checking", script: "home",
@@ -395,7 +415,6 @@ writeFileSync(join(DIST, "feed.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 ${POSTS.map((p) => `<item><title>${xml(p.title)}</title><link>${SITE_URL}blog/${p.slug}/</link><guid>${SITE_URL}blog/${p.slug}/</guid><pubDate>${new Date(`${p.date}T12:00:00Z`).toUTCString()}</pubDate><description>${xml(p.summary)}</description></item>`).join("\n")}
 </channel></rss>
 `);
-cpSync(join(SITE, "styles.css"), join(DIST, "assets", "styles.css"));
 if (existsSync(join(BLOG_DIR, "images"))) cpSync(join(BLOG_DIR, "images"), join(DIST, "blog", "images"), { recursive: true });
 mkdirSync(join(DIST, "images"), { recursive: true });
 for (const f of ["icon-dark.svg", "icon-light.svg", "logo-dark.svg", "logo-light.svg", "logo-dark.png", "social-preview.png"]) cpSync(join(REPO, "docs", "images", f), join(DIST, "images", f));
@@ -411,11 +430,6 @@ const pages = ["", "demo/", "play/", "tour/", "gallery/", "made-with-haze/", "do
 writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(DIST, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}sitemap.xml\n`);
 
-await build({
-  entryPoints: Object.fromEntries(["home", "play", "tour", "gallery", "docs", "essay"].map((n) => [n, join(SITE, "src", "pages", `${n}.ts`)])),
-  outdir: join(DIST, "assets"), bundle: true, format: "esm", splitting: true, minify: true, sourcemap: false, target: "es2022",
-  logLevel: "warning",
-});
 await build({
   entryPoints: [join(SITE, "src", "worker.ts")], outfile: join(DIST, "engine", "worker.js"), bundle: true, format: "esm",
   minify: true, target: "es2022", external: ["./haze.mjs"], logLevel: "warning",

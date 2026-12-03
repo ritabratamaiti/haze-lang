@@ -23,7 +23,7 @@ export function mountHero(root: string, published: Record<string, string>) {
     pct.className = "exact";
     pct.textContent = `${fmtRat(`${100n * r.n}/${r.d}`)}%`;
     const fraction = document.createElement("span");
-    fraction.textContent = r.n === 0n ? "No second charge in this model." : `${q} exactly`;
+    fraction.textContent = r.n === 0n && key.checked ? "The bank charges each reference at most once." : `${q} exactly`;
     result.replaceChildren(pct, fraction);
     result.closest(".readout")!.classList.toggle("safe", r.n === 0n);
   }
