@@ -25,3 +25,31 @@ system Client(idempotent : Bool) {
 
 #prob Client(${idempotent}) |= eventually charges >= 2
 `;
+
+/** @typedef {"send"|"bank"|"paid"|"retry"|"wait"|"stop"|"request"|"lostRequest"|"reply"|"lostReply"} PaymentStop */
+
+/** One history sampled from the same retry rules, not the source of the exact result. */
+export function samplePayment(loss, keyed, draw = Math.random) {
+  /** @type {PaymentStop[]} */
+  const steps = ["send"];
+  let charges = 0, secondChargeAt = -1;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    if (draw() < loss) {
+      steps.push("request", "lostRequest", "wait");
+    } else {
+      steps.push("bank");
+      if (!keyed || charges === 0) {
+        charges++;
+        if (charges === 2) secondChargeAt = steps.length - 1;
+      }
+      if (draw() >= loss) {
+        steps.push("paid");
+        return { steps, secondChargeAt };
+      }
+      steps.push("reply", "lostReply", "wait");
+    }
+    if (attempt < 3) steps.push("retry", "send");
+  }
+  steps.push("stop");
+  return { steps, secondChargeAt };
+}

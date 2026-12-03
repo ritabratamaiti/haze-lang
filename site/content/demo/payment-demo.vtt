@@ -1,19 +1,67 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:02.600
-One payment. Two charges.
+00:00:00.000 --> 00:00:05.320
+Say you're buying a train ticket. You press Pay, wait a few seconds, and get a timeout.
 
-00:00:02.600 --> 00:00:07.040
-The charge went through. The reply didn't. So the client tried again.
+00:00:05.320 --> 00:00:07.600
+Would you press the button again?
 
-00:00:07.040 --> 00:00:12.960
-At 10% message loss, the chance of a repeat charge is 9.72%.
+00:00:07.600 --> 00:00:12.540
+If the request never reached the ticket office, you still owe them the fare.
 
-00:00:12.960 --> 00:00:17.840
-Reuse the payment key. Same retry. Zero duplicate charges.
+00:00:12.540 --> 00:00:17.360
+But suppose they took the money and their reply got lost on the way back.
 
-00:00:17.840 --> 00:00:22.320
-Two other Haze reports led to fixes in go-retry and BackON.
+00:00:17.360 --> 00:00:25.120
+You'd see the same message either way. The trouble is, the ticket office has already charged you in that second case.
 
-00:00:22.320 --> 00:00:26.320
-Try a different loss rate. The model runs in your browser.
+00:00:25.120 --> 00:00:29.520
+Send the request again and they can put a second charge on your card.
+
+00:00:29.520 --> 00:00:36.410
+Here's how I'd check the retry before putting it in a checkout. In this example the client gets three tries.
+
+00:00:36.410 --> 00:00:42.760
+I've set the chance of losing a message to ten percent so we can actually see some retries.
+
+00:00:42.760 --> 00:00:49.480
+Follow a dot across the top. That's one payment. If it times out, it goes around for another try.
+
+00:00:49.480 --> 00:00:56.160
+A dot turns pink when the server charges it again. Counting those dots would give me an estimate.
+
+00:00:56.160 --> 00:01:02.110
+What I want to know is how often that happens, including the runs I didn't happen to see.
+
+00:01:02.110 --> 00:01:07.760
+This last line asks Haze for the chance that the charge count ever reaches two.
+
+00:01:07.760 --> 00:01:15.330
+I get 9.72 percent. That's for the loss rate I chose, with requests and replies lost independently.
+
+00:01:15.330 --> 00:01:22.200
+I'd want measurements from the payment service before using that number for a real checkout.
+
+00:01:22.200 --> 00:01:29.100
+Let me change one thing. I'll give the purchase a reference number and send the same number on every try.
+
+00:01:29.100 --> 00:01:33.600
+If the server's seen it before, it leaves the first charge alone.
+
+00:01:33.600 --> 00:01:41.610
+The connection is just as flaky as it was a minute ago. I can still lose the receipt, or give up without getting a ticket.
+
+00:01:41.610 --> 00:01:45.240
+What goes to zero is the chance of a second charge.
+
+00:01:45.240 --> 00:01:52.000
+Back to the version without that protection. I'll turn the loss rate down to five percent and run it again.
+
+00:01:52.000 --> 00:01:56.640
+Now the chance of an extra charge is just under five percent.
+
+00:01:56.640 --> 00:02:02.020
+If I were reviewing this checkout, I'd look for where that reference number gets made.
+
+00:02:02.020 --> 00:02:08.480
+Once per purchase is what we checked. Once per attempt would put us right back where we started.

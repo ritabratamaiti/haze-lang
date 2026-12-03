@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 import { examples } from "./catalog.mjs";
-import { heroModel } from "./src/hero-model.mjs";
+import { heroModel, samplePayment } from "./src/hero-model.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const source = hash => inflateRawSync(Buffer.from(hash, "base64url")).toString();
@@ -16,6 +16,28 @@ test("the initial payment readout opens the actual model that produced it", () =
   assert.equal(data.hero["10:false"], "243/2500");
   assert.equal(data.hero["10:true"], "0");
   assert.match(html, /id="hero-exact"[^>]*><strong[^>]*>9\.72%<\/strong>/);
+});
+
+test("the paths that turn pink have the probability the checker reports", () => {
+  const { hero } = JSON.parse(read("./dist/index.html").match(/id="page-data">(.*?)<\/script>/s)[1]);
+  // Up to six independent message draws. Unused draws sum out when the payment finishes early.
+  for (const pct of [5, 10]) for (const keyed of [false, true]) {
+    let repeatMass = 0;
+    for (let bits = 0; bits < 64; bits++) {
+      const lost = Array.from({ length: 6 }, (_, i) => Boolean(bits & (1 << i)));
+      let i = 0;
+      const { steps, secondChargeAt } = samplePayment(pct / 100, keyed, () => {
+        assert.ok(i < lost.length);
+        return lost[i++] ? 0 : .99;
+      });
+      if (secondChargeAt < 0) continue;
+      assert.equal(steps[secondChargeAt], "bank");
+      assert.equal(steps.slice(0, secondChargeAt).filter(s => s === "bank").length, 1);
+      repeatMass += lost.reduce((mass, miss) => mass * (miss ? pct : 100 - pct), 1);
+    }
+    const [n, d = 1] = hero[`${pct}:${keyed}`].split("/").map(Number);
+    assert.equal(BigInt(repeatMass) * BigInt(d), BigInt(n) * 100n ** 6n);
+  }
 });
 
 test("every gallery entry has its source and checker output without hydration", () => {
@@ -37,8 +59,11 @@ test("the film's media and accessible text travel with the site", () => {
   assert.doesNotMatch(html, /\bautoplay\b/);
   for (const file of ["payment-demo.mp4", "payment-demo.vtt", "poster.jpg", "haze-icon.gif"])
     assert.ok(readdirSync(new URL("./dist/demo/", import.meta.url)).includes(file));
-  assert.match(read("./dist/demo/payment-demo.vtt"), /^WEBVTT/);
-  assert.match(html, /243\/2500/);
+  const vtt = read("./dist/demo/payment-demo.vtt");
+  assert.match(vtt, /^WEBVTT/);
+  const cues = vtt.trim().split(/\n\n+/).slice(1).map(cue => cue.split("\n").slice(1).join(" "));
+  const transcript = html.match(/<summary>Transcript<\/summary>(.*?)<\/details>/s)[1];
+  assert.deepEqual([...transcript.matchAll(/<p>(.*?)<\/p>/g)].map(m => m[1].replaceAll("&#39;", "'")), cues);
 });
 
 test("the film opens its final example with five percent loss and no key", () => {

@@ -1,18 +1,8 @@
 import { engine } from "./engine";
 import { fmtRat, parseRat } from "./rat";
 import { linkTo } from "./share";
-import { heroModel } from "./hero-model.mjs";
-
-/** One simulated payment, distinct from the exact probability reported by Haze. */
-function sample(loss: number, keyed: boolean): boolean {
-  let charges = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (Math.random() < loss) continue;
-    if (!keyed || charges === 0) charges++;
-    if (Math.random() >= loss) break;
-  }
-  return charges > 1;
-}
+import { heroModel, samplePayment } from "./hero-model.mjs";
+import { mountPaymentFlow } from "./payment-flow";
 
 export function mountHero(root: string, published: Record<string, string>) {
   const slider = document.querySelector<HTMLInputElement>("#hero-loss")!;
@@ -23,6 +13,7 @@ export function mountHero(root: string, published: Record<string, string>) {
   const samples = document.getElementById("hero-sim")!;
   const sampleButton = document.querySelector<HTMLButtonElement>("#sample-run")!;
   const controls = document.querySelector<HTMLFieldSetElement>("#hero-controls")!;
+  const resetFlow = mountPaymentFlow(() => Number(slider.value)/100, () => key.checked);
   let revision = 0;
 
   function display(q: string) {
@@ -32,8 +23,9 @@ export function mountHero(root: string, published: Record<string, string>) {
     pct.className = "exact";
     pct.textContent = `${fmtRat(`${100n * r.n}/${r.d}`)}%`;
     const fraction = document.createElement("span");
-    fraction.textContent = r.n === 0n ? "No second charge in this model." : `P = ${fmtRat(q)} (${q})`;
+    fraction.textContent = r.n === 0n ? "No second charge in this model." : `${q} exactly`;
     result.replaceChildren(pct, fraction);
+    result.closest(".readout")!.classList.toggle("safe", r.n === 0n);
   }
 
   async function update() {
@@ -46,7 +38,7 @@ export function mountHero(root: string, published: Record<string, string>) {
     document.getElementById("trace-note")!.textContent = key.checked
       ? "The retry has the same key. The server recognizes the earlier charge."
       : "The server treats the retry as another payment.";
-    samples.textContent = "";
+    samples.textContent = ""; resetFlow?.();
     display(published[`${slider.value}:${key.checked}`]);
     status.textContent = "Published result. Checking this setting locally…";
     const url = await linkTo(new URL(`${root}play/`, document.baseURI), source);
@@ -65,7 +57,7 @@ export function mountHero(root: string, published: Record<string, string>) {
   }
   sampleButton.addEventListener("click", () => {
     let twice = 0;
-    for (let i = 0; i < 1000; i++) if (sample(Number(slider.value) / 100, key.checked)) twice++;
+    for (let i = 0; i < 1000; i++) if (samplePayment(Number(slider.value) / 100, key.checked).secondChargeAt !== -1) twice++;
     samples.textContent = `Sample: ${twice} of 1,000 payments charged more than once.`;
   });
   slider.addEventListener("input", update);

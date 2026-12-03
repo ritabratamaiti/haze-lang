@@ -2,37 +2,42 @@ const repo = "https://github.com/ritabratamaiti";
 
 export function homePage({ modelLink, preview, install, presets, esc }) {
   const [num, den = 1] = preview.split("/").map(Number);
-  return `<div class="wrap front">
+  return `<section class="hero"><div class="wrap hero-grid">
 <header class="front-intro">
-  <h1>Probabilistic model checking</h1>
-  <p>Haze is a modeling language written in Lean 4. Here it checks how often a lost reply leads a client to pay twice.
-  A coding agent can run the same source with <code>haze --json</code>.</p>
-  <nav class="intro-links" aria-label="Getting started"><a href="docs/first-model/">Write a first model</a><a href="docs/agents/">Use a coding agent</a><a href="demo/">Watch the payment demo</a></nav>
+  <picture><source media="(prefers-color-scheme: light)" srcset="images/logo-light.svg"><img class="hero-logo" src="images/logo-dark.svg" alt="Haze"></picture>
+  <h1>Is it safe to retry a payment?</h1>
+  <p>A checkout times out. Maybe the payment never reached the bank. Maybe the bank charged the card but its reply got lost. The checkout can't tell which happened.</p>
+  <p>Haze is a language for checking programs that involve chance. Give it the retry rules and it calculates the risk of a second charge, including cases a test run might miss.</p>
+  <nav class="intro-links" aria-label="Getting started"><a class="btn primary" href="demo/">Watch the retry</a><a href="docs/first-model/">Write a first model</a><a href="docs/agents/">Use Haze with an agent</a></nav>
 </header>
-
-<section class="experiment" aria-labelledby="retry-heading"><div class="section-head">
+<section class="experiment hero-card" aria-labelledby="retry-heading"><div class="section-head">
   <h2 id="retry-heading">One payment, up to three attempts</h2>
-  <a id="hero-play" href="${modelLink}">Edit the payment model</a>
-</div><div class="experiment-columns">
-  <div class="trace" id="hero-canvas"><p>The server charges the card, but the reply never reaches the client. From the client's side, that looks just like a request that never arrived.</p>
-    <table><caption>One possible sequence</caption><thead><tr><th>Attempt</th><th>Reply</th><th>Charges so far</th></tr></thead>
-      <tbody><tr><th scope="row">1</th><td>Lost</td><td>1</td></tr><tr><th scope="row">2</th><td>Received</td><td id="trace-charges">2</td></tr></tbody></table>
-    <p class="trace-note" id="trace-note">The server treats the retry as another payment.</p>
-  </div>
+</div>
+  <figure class="payment-flow"><canvas hidden id="hero-canvas" role="img" aria-label="Simulated payments follow the request, reply and retry paths. A pink dot means a repeat charge."></canvas>
+    <figcaption class="flow-legend" hidden>Each dot is a payment. Pink means it was charged again. <button id="hero-motion" type="button" class="text-button">Pause animation</button><span id="flow-sample"></span></figcaption></figure>
   <div class="experiment-result">
-    <p class="measure-label">Chance of more than one charge</p>
-    <p id="hero-exact" aria-live="polite"><strong class="exact">${100 * num / den}%</strong> <span>P = ${esc(preview)}</span></p>
     <fieldset id="hero-controls" disabled><legend>Model assumptions</legend>
       <label for="hero-loss">Loss per message <output id="hero-loss-value" for="hero-loss">10%</output></label>
       <input type="range" id="hero-loss" min="1" max="30" value="10" step="1" aria-valuetext="10 percent">
-      <label class="switch"><input type="checkbox" id="hero-idem"> Reuse an idempotency key</label>
+      <label class="switch"><input type="checkbox" id="hero-idem"> Reuse the same payment reference on every try</label>
     </fieldset>
+    <div class="readout"><p class="measure-label">Chance of charging the same purchase more than once</p>
+      <p id="hero-exact" aria-live="polite"><strong class="exact">${100 * num / den}%</strong> <span>${esc(preview)} exactly</span></p></div>
     <p class="small muted" id="hero-status">Calculated by Haze. Requests and replies can each be lost independently.</p>
-    <button id="sample-run" type="button" class="text-button" hidden>Compare with 1,000 simulated payments</button>
-    <output id="hero-sim" class="small"></output>
+    <a id="hero-play" href="${modelLink}">Edit the payment model</a>
     <noscript><p>At 10% loss, reusing the key changes this probability to zero. Enable JavaScript to change the inputs.</p></noscript>
   </div>
-</div></section>
+</section></div></section>
+
+<div class="wrap front"><section class="front-section trace" aria-labelledby="retry-history">
+  <h2 id="retry-history">What the checkout can't see</h2>
+  <p>Suppose the first request gets through. The bank takes the money, but its reply never arrives. Here's what happens when the checkout tries again.</p>
+  <table><caption>One possible sequence</caption><thead><tr><th>Attempt</th><th>Reply</th><th>Charges so far</th></tr></thead>
+    <tbody><tr><th scope="row">1</th><td>Lost</td><td>1</td></tr><tr><th scope="row">2</th><td>Received</td><td id="trace-charges">2</td></tr></tbody></table>
+  <p class="trace-note" id="trace-note">The server treats the retry as another payment.</p>
+  <button id="sample-run" type="button" class="text-button" hidden>Compare with 1,000 simulated payments</button>
+  <output id="hero-sim" class="small"></output>
+</section>
 
 <section id="try-it" class="front-section"><div class="section-head"><h2>Run a model</h2><a href="play/">Full playground</a></div>
   <p>Edit the source, then run the checker. The code stays in this browser.</p>
