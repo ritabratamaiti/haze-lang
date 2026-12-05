@@ -1,16 +1,17 @@
 import { engine } from "./engine";
 import { fmtRat, parseRat } from "./rat";
 import { linkTo } from "./share";
-import { heroModel, samplePayment } from "./hero-model.mjs";
+import { chargeQuery, heroModel, samplePayment } from "./hero-model.mjs";
 import { mountPaymentFlow } from "./payment-flow";
 
 export function mountHero(root: string, published: Record<string, string>) {
   const slider = document.querySelector<HTMLInputElement>("#hero-loss")!;
   const key = document.querySelector<HTMLInputElement>("#hero-idem")!;
   const result = document.getElementById("hero-exact")!;
-  const link = document.querySelector<HTMLAnchorElement>("#hero-play")!;
+  const links = document.querySelectorAll<HTMLAnchorElement>("#hero-play, [data-payment-source]");
   const status = document.getElementById("hero-status")!;
   const samples = document.getElementById("hero-sim")!;
+  const query = document.getElementById("hero-query");
   const sampleButton = document.querySelector<HTMLButtonElement>("#sample-run")!;
   const controls = document.querySelector<HTMLFieldSetElement>("#hero-controls")!;
   const resetFlow = mountPaymentFlow(() => Number(slider.value)/100, () => key.checked);
@@ -32,6 +33,7 @@ export function mountHero(root: string, published: Record<string, string>) {
     const id = ++revision;
     const loss = Number(slider.value) / 100;
     const source = heroModel(loss.toString(), key.checked);
+    if (query) query.textContent = chargeQuery(key.checked);
     document.getElementById("hero-loss-value")!.textContent = `${slider.value}%`;
     slider.setAttribute("aria-valuetext", `${slider.value} percent`);
     document.getElementById("trace-charges")!.textContent = key.checked ? "1" : "2";
@@ -43,7 +45,7 @@ export function mountHero(root: string, published: Record<string, string>) {
     status.textContent = "Published result. Checking this setting locally…";
     const url = await linkTo(new URL(`${root}play/`, document.baseURI), source);
     if (id !== revision) return;
-    link.href = url;
+    for (const link of links) link.href = url;
     try {
       const { records } = await engine(root).check(source);
       if (id !== revision) return;

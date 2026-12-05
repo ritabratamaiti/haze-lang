@@ -1,3 +1,5 @@
+export const chargeQuery = idempotent => `#prob Client(${idempotent}) |= eventually charges >= 2`;
+
 // The model behind the home page's animation. The site build precomputes its results with it, and
 // the page checks it live as the controls change.
 export const heroModel = (loss, idempotent) => `enum Phase = Sending | Waiting | Done | GaveUp
@@ -23,7 +25,7 @@ system Client(idempotent : Bool) {
   }
 }
 
-#prob Client(${idempotent}) |= eventually charges >= 2
+${chargeQuery(idempotent)}
 `;
 
 /** @typedef {"send"|"bank"|"paid"|"retry"|"wait"|"stop"|"request"|"lostRequest"|"reply"|"lostReply"} PaymentStop */

@@ -31,11 +31,29 @@ test("returning visitors get versioned styles and scripts on every page", () => 
 test("the initial payment readout opens the actual model that produced it", () => {
   const html = read("./dist/index.html");
   const hash = html.match(/id="hero-play" href="play\/#code=z([^"]+)"/)[1];
-  assert.equal(source(hash), heroModel("0.1", false));
+  assert.ok(html.includes(`data-payment-source href="play/#code=z${hash}"`));
+  const model = source(hash);
+  assert.equal(model, heroModel("0.1", false));
+  const question = html.match(/id="hero-query">([^<]+)<\/code>/)[1].replaceAll("&gt;", ">");
+  assert.equal(question, model.trimEnd().split("\n").at(-1));
   const data = JSON.parse(html.match(/id="page-data">(.*?)<\/script>/s)[1]);
   assert.equal(data.hero["10:false"], "243/2500");
   assert.equal(data.hero["10:true"], "0");
   assert.match(html, /id="hero-exact"[^>]*><strong[^>]*>9\.72%<\/strong>/);
+});
+
+test("the README, initial editor and no-JS example give the reader the same delivery model", () => {
+  const html = read("./dist/index.html");
+  const { presets: [initial] } = JSON.parse(html.match(/id="page-data">(.*?)<\/script>/s)[1]);
+  const canonical = read("./content/presets/rough-numbers.hz").trimEnd();
+  assert.equal(initial.code.trimEnd(), canonical);
+  const fallback = html.match(/id="noscript-code">([\s\S]*?)<\/pre>/)[1].replaceAll("&gt;", ">").replaceAll("&quot;", '"');
+  assert.equal(fallback.trimEnd(), canonical);
+  assert.ok(html.includes(`href="play/?example=${initial.id}">Open the delivery model`));
+  const snippet = read("../README.md").match(/```haze\n([\s\S]*?)\n```/)[1];
+  const statements = text => text.split("\n").map(line => line.trim()).filter(line => line && !line.startsWith("--"));
+  assert.deepEqual(statements(snippet), statements(canonical));
+  assert.equal(initial.records.find(r => r.kind === "claim" && r.name === "delivered").accepted, false);
 });
 
 test("the paths that turn pink have the probability the checker reports", () => {

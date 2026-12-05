@@ -25,7 +25,9 @@ node build.mjs --serve           # builds dist/ and serves it on http://localhos
   output use the full script. See `content/blog/bold-play.md`.
 - `src/` is the browser code: the editor, engine worker, results, share links and the
   payment experiment. A dot follows one sampled payment. The probability readout comes from the checker,
-  not the animation. The diagram starts paused for reduced motion; the trace and initial result also work without JavaScript.
+  not the animation. The ledger shows one run beside the live `#prob` question. The diagram starts paused
+  for reduced motion; the trace and initial result also work without JavaScript. The delivery editor below
+  the ledger opens `rough-numbers.hz`, the same complete example printed in the repository README.
 - `content/demo/` holds the ticket checkout walkthrough, its poster, English captions and the animated Haze icon.
   The walkthrough contrasts two timeouts before checking a retry with and without a stable payment reference.
   `/demo/` links to the executable 5% loss example and includes a transcript and MP4 download. `npm run test:pages`

@@ -200,11 +200,13 @@ const INSTALL = [
   ["windows", "Windows", "irm https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.ps1 | iex"],
   ["docker", "Docker", 'docker run --rm -v "$PWD:/work" ghcr.io/ritabratamaiti/haze-lang model.hz'],
   ["action", "GitHub Action", "- uses: ritabratamaiti/setup-haze@v0.1.0\n  with:\n    version: v0.1.0\n    files: models/*.hz"],
-  ["source", "From source", "git clone https://github.com/ritabratamaiti/haze-lang\ncd haze-lang && lake build\nlake exe haze examples/payments_retry.hz"],
+  ["source", "From source", "git clone https://github.com/ritabratamaiti/haze-lang\ncd haze-lang && lake build\nlake exe haze --version"],
 ];
 
 const fields = [...new Set(GALLERY.map((e) => e.field))];
-const home = homePage({ modelLink: `play/#code=${playHash(heroSrc("0.1", false))}`, preview: HERO["10:false"], install: INSTALL, presets: PRESETS, esc });
+const firstModel = PRESETS.find(p => p.id === "rough-numbers");
+if (!firstModel) throw new Error("The homepage delivery example is missing");
+const home = homePage({ modelLink: `play/#code=${playHash(heroSrc("0.1", false))}`, preview: HERO["10:false"], install: INSTALL, firstModel, esc });
 
 // ---- write -------------------------------------------------------------------------------
 rmSync(DIST, { recursive: true, force: true });
@@ -232,8 +234,8 @@ function uiAsset(name) {
 const page = (dir, html) => { mkdirSync(join(DIST, dir), { recursive: true }); writeFileSync(join(DIST, dir, "index.html"), html); };
 
 page("", layout({ root: "./", path: "", canonical: "", title: "Haze · Probabilistic model checking", script: "home",
-  description: "A checkout times out after the bank charges the card. Haze checks the ways a retry can play out and calculates the chance of charging twice.",
-  body: home, data: { presets: PRESETS, hero: HERO } }));
+  description: "Check what a payment retry can cost, then test a delivery target at several possible loss rates. Both Haze models run in the browser.",
+  body: home, data: { presets: [firstModel, ...PRESETS.filter(p => p !== firstModel)], hero: HERO } }));
 const transcript = read(join(SITE, "content", "demo", "payment-demo.vtt")).trim().split(/\n\n+/).slice(1).map(block => {
   const [timing, ...lines] = block.split("\n");
   if (!timing.includes(" --> ") || !lines.length) throw new Error("Missing timing or text in the payment captions");
@@ -258,12 +260,12 @@ page("made-with-haze", layout({ root: "../", path: "made-with-haze/", canonical:
   body: projectsPage() }));
 page("play", layout({ root: "../", path: "play/", canonical: "play/", title: "Playground · Haze", script: "play", wide: true,
   description: "Write and check Haze models in your browser.",
-  body: `<div class="lab"><header class="lab-head"><h1>Playground</h1><p>The checker runs locally in this tab. <a href="../docs/cli/">CLI equivalent</a></p></header>
+  body: `<div class="lab"><header class="lab-head"><h1>Playground</h1><p>Edit a rule and select <strong>Run</strong>. The check stays in this tab. <a href="../docs/cli/">Run the same file locally</a></p></header>
     <div class="widget" id="playground"><noscript><p>Enable JavaScript to edit and run a model here, or <a href="../docs/installation/">use the CLI</a>.</p></noscript></div></div>`,
   data: { presets: PRESETS } }));
 page("tour", layout({ root: "../", path: "tour/", canonical: "tour/", title: "Tour · Haze", script: "tour",
   description: "A short interactive tour of the Haze language.",
-  body: `<div class="wrap"><header class="page-head"><h1>Language tour</h1><p>Nine short models, starting with a pair of dice. Each chapter has its own editable source.</p></header></div>
+  body: `<div class="wrap"><header class="page-head"><h1>Language tour</h1><p>Start with a pair of dice. Each of the nine chapters gives you one model to change and a result to compare.</p></header></div>
   <div class="wrap tour"><nav id="tour-nav" aria-label="Chapters">${TOUR.map((c, i) => `<a href="#${c.id}">${i + 1}. ${esc(c.title)}</a>`).join("")}</nav><div>
     <div id="tour-prose">${TOUR[0].html}</div>
     <div class="widget" id="tour-widget"><noscript><div id="${TOUR[0].id}">${codeBlock("tour-noscript", TOUR[0].code)}</div>
@@ -272,8 +274,7 @@ page("tour", layout({ root: "../", path: "tour/", canonical: "tour/", title: "To
   </div></div>`, data: { chapters: TOUR } }));
 page("gallery", layout({ root: "../", path: "gallery/", canonical: "gallery/", title: "Gallery · Haze", script: "gallery",
   description: "Haze examples from software, chip design, security, genetics, finance, law and more.",
-  body: `<div class="wrap directory"><header class="page-head"><h1>Example models</h1><p>${GALLERY.length} models with their checked output.
-    Open a title to read the source or change a parameter in the playground.</p></header>
+  body: `<div class="wrap directory"><header class="page-head"><h1>Example models</h1><p>Open any of the ${GALLERY.length} models to read the source beside its result. To test a different assumption, choose <strong>Edit this model</strong>.</p></header>
     <label class="filter-label js-only" id="gallery-filters">Subject <select id="gallery-field"><option value="">All subjects</option>
     ${fields.map(f => `<option value="${slug(f)}">${esc(f)}</option>`).join("")}</select></label>
     <div id="gallery">${fields.map(f => `<section id="${slug(f)}" data-group="${slug(f)}"><h2>${esc(f)}</h2>${
@@ -305,7 +306,7 @@ for (const [i, d] of rendered.entries()) {
 page("docs", layout({ root: "../", path: "docs/", canonical: "docs/", title: "Documentation · Haze", script: "docs",
   description: "Documentation for Haze: installation, a first model, guides, the language reference and how Haze compares with other tools.",
   body: `<div class="wrap directory"><header class="page-head"><h1>Haze manual</h1>
-  <p>For Haze 0.1. Start with <a href="first-model/">a client that tries a call three times at most</a>. If you already have a model, <a href="results/">read the checker output</a>.</p></header>
+  <p>New to Haze? <a href="first-model/">Give a client three attempts</a> and calculate how often it gives up. If you have a result already, <a href="results/">read a probability, a bound, or a failing run</a>.</p></header>
   ${DOC_SECTIONS.map(([section, pages]) => `<section><h2>${section}</h2><dl class="register">${pages.map(([id,label,,summary]) => `<dt><a href="${id}/">${esc(label)}</a></dt><dd>${esc(summary)}</dd>`).join("")}</dl></section>`).join("")}
   </div>` }));
 
