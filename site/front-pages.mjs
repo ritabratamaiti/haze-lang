@@ -5,16 +5,22 @@ const repo = "https://github.com/ritabratamaiti";
 export function homePage({ modelLink, preview, install, firstModel, esc }) {
   const [num, den = 1] = preview.split("/").map(Number);
   const startingRisk = `${100 * num / den}%`;
-  return `<section class="hero"><div class="wrap hero-grid">
-<header class="front-intro">
-  <picture><source media="(prefers-color-scheme: light)" srcset="images/logo-light.svg"><img class="hero-logo" src="images/logo-dark.svg" alt="Haze"></picture>
-  <h1>Is it safe to retry a payment?</h1>
+  return `<header class="hero"><div class="wrap front-intro">
+  <h1><picture><source media="(prefers-color-scheme: light)" srcset="images/logo-light.svg"><img class="hero-logo" src="images/logo-dark.svg" alt="Haze"></picture>
+    A modeling language for uncertainty</h1>
+  <p>Write the rules a system follows, including which events happen by chance. Haze calculates the probability of an outcome and can show a run that breaks a requirement. If a rate is only an estimate, you can check several plausible values.</p>
+  <nav class="intro-links" aria-label="Getting started"><a class="btn primary" href="play/">Open the playground</a><a href="docs/first-model/">Write your first model</a><a href="docs/agents/">Agent guide</a></nav>
+</div></header>
+
+<section class="wrap payment-example" aria-labelledby="payment-question">
+<div class="payment-intro">
+  <h2 id="payment-question">Is it safe to retry a payment?</h2>
   <p>The request might never have reached the bank. Or the bank might have charged the card and lost the reply. Both look like a timeout to the checkout.</p>
-  <p>Haze is a language for checking software under uncertainty. In the starting model, up to three attempts with 10% independent message loss give a <strong>${startingRisk}</strong> chance of a repeat charge. Try reusing the purchase reference.</p>
-  <nav class="intro-links" aria-label="Getting started"><a class="btn primary" data-payment-source href="${modelLink}">Open the model</a><a href="demo/">Watch the retry</a><a href="docs/agents/">Agent guide</a></nav>
-</header>
+  <p>In the starting model, up to three attempts with 10% independent message loss give a <strong>${startingRisk}</strong> chance of a repeat charge. Try reusing the purchase reference.</p>
+  <nav class="intro-links" aria-label="Payment example"><a class="btn primary" data-payment-source href="${modelLink}">Open the model</a><a href="demo/">Watch the retry</a></nav>
+</div>
 <section class="experiment hero-card" aria-labelledby="retry-heading"><div class="section-head">
-  <h2 id="retry-heading">One payment, up to three attempts</h2>
+  <h3 id="retry-heading">One payment, up to three attempts</h3>
 </div>
   <figure class="payment-flow"><canvas hidden id="hero-canvas" role="img" aria-label="Simulated payments follow the request, reply and retry paths. A pink dot means a repeat charge."></canvas>
     <figcaption class="flow-legend" hidden><span>Each dot is a payment. Pink means it was charged again.</span>
@@ -32,7 +38,7 @@ export function homePage({ modelLink, preview, install, firstModel, esc }) {
     <a id="hero-play" href="${modelLink}">Edit the payment model</a>
     <noscript><p>At 10% loss, reusing the key changes this probability to zero. Enable JavaScript to change the inputs.</p></noscript>
   </div>
-</section></div></section>
+</section></section>
 
 <div class="wrap front"><section class="front-section case-spread" aria-labelledby="retry-history">
   <div><h2 id="retry-history">Read the bank's ledger</h2>

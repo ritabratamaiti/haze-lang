@@ -28,6 +28,16 @@ test("returning visitors get versioned styles and scripts on every page", () => 
   }
 });
 
+test("the homepage introduces Haze before the payment example", () => {
+  const html = read("./dist/index.html");
+  const [, intro, example] = html.match(/<main\b[^>]*>\s*<header\b[^>]*>([\s\S]*?)<\/header>\s*<section\b[^>]*aria-labelledby="payment-question"[^>]*>([\s\S]*?)<\/section>/);
+  assert.match(intro, /<h1>[\s\S]*?Haze[\s\S]*?<\/h1>/);
+  assert.doesNotMatch(intro, /payment|checkout|hero-canvas/i);
+  assert.match(example, /<h2 id="payment-question">/);
+  assert.match(example, /id="hero-canvas"/);
+  assert.match(example, /id="hero-controls"/);
+});
+
 test("the initial payment readout opens the actual model that produced it", () => {
   const html = read("./dist/index.html");
   const hash = html.match(/id="hero-play" href="play\/#code=z([^"]+)"/)[1];

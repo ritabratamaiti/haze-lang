@@ -234,7 +234,7 @@ function uiAsset(name) {
 const page = (dir, html) => { mkdirSync(join(DIST, dir), { recursive: true }); writeFileSync(join(DIST, dir, "index.html"), html); };
 
 page("", layout({ root: "./", path: "", canonical: "", title: "Haze · Probabilistic model checking", script: "home",
-  description: "Check what a payment retry can cost, then test a delivery target at several possible loss rates. Both Haze models run in the browser.",
+  description: "Haze is a modeling language for software with uncertain outcomes. Calculate probabilities, check requirements at several possible rates, and inspect a run that breaks a rule.",
   body: home, data: { presets: [firstModel, ...PRESETS.filter(p => p !== firstModel)], hero: HERO } }));
 const transcript = read(join(SITE, "content", "demo", "payment-demo.vtt")).trim().split(/\n\n+/).slice(1).map(block => {
   const [timing, ...lines] = block.split("\n");
