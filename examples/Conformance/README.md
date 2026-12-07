@@ -1,9 +1,12 @@
 # Checking real code against a Haze model
 
-The payment client retries when it doesn't receive a reply. This test checks that a retry
-after a lost reply won't charge the card twice. Haze supplies expected outcomes and replay
-cases as [JSON](../../docs/Command-Line.md#json-output). The Python harness controls which
-requests and replies get lost and compares the client's results with the model.
+A conformance test checks whether an implementation behaves like its model under the same
+inputs. Haze supplies expected outcomes and replay cases as [JSON](../../docs/Command-Line.md#json-output).
+The test gives those decisions to the implementation and compares the observed result.
+
+Here the implementation is a Python payment client. A lost reply triggers a retry even
+when the server has already charged the card. The harness controls which requests and replies
+get lost so it can check both the charge count and whether the client received a receipt.
 
 The [`payments`](payments) folder contains the [model](payments/payments.hz), the
 [client](payments/payments_client.py), an [exhaustive comparison](payments/test_conformance.py)
@@ -28,8 +31,8 @@ There are two separate checks:
    after a lost reply. The harness must exercise that case and compare the charges.
 
 When the design changes, edit the model and rerun its requirements first. Then run the
-conformance test against the changed client. A passing model check says nothing by itself
-about the Python code.
+conformance test against the changed client. That second run checks the Python behavior
+against the model's verdict.
 
 ## The model
 
@@ -66,8 +69,7 @@ With at most six decisions there are 15 complete patterns.
 At each listed rate, the harness adds the probabilities of patterns with the same outcome.
 It compares the distributions of final status, charges, attempts, and latency with Haze's,
 as exact fractions. It also checks expected latency and tests the safety requirements on
-each run. These comparisons cover the scripted network and listed rates, not arbitrary
-networks or payment services.
+each run. The scope of the comparison is the scripted network at the four listed loss rates.
 
 As a check on the test itself, the harness substitutes three deliberately broken versions:
 one permits an extra retry, one uses the wrong timeout, and one ignores idempotency keys.

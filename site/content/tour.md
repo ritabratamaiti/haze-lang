@@ -1,5 +1,6 @@
 ## Exact probabilities
 
+Use `#prob` to measure an event and `#eval` to inspect the distribution of a value.
 Two fair six-sided dice have 36 equally likely outcomes. Six add up to seven; six are doubles.
 The first two queries both return `1/6`, without sampling any rolls.
 
@@ -16,7 +17,8 @@ input die2 : Num ~ uniform(1, 6)
 
 ## Definitions and distributions
 
-A request goes east half the time, west 30% of the time and to Asia for the remaining 20%.
+Use a definition when one part of a model depends on an earlier choice.
+Here a request goes east half the time, west 30% of the time and to Asia for the remaining 20%.
 `match` looks up the failure rate for the chosen region. The total failure probability is
 `0.5 × 0.01 + 0.3 × 0.02 + 0.2 × 0.05`, or `21/1000`.
 
@@ -33,7 +35,7 @@ input failed : Bool ~ flip(fail_rate)
 
 ## Systems that change over time
 
-The worker stops as soon as the service answers. It gets at most three attempts, each with a
+A `system` keeps state from one step to the next. This worker stops as soon as the service answers. It gets at most three attempts, each with a
 fresh 20% chance of failure. All three fail with probability `1/125`.
 
 The `step` block advances the worker once. `eventually[3]` asks whether it finished by the
@@ -57,7 +59,7 @@ system Worker {
 
 ## Theorems and counterexamples
 
-The theorem says the charge count never exceeds one in six steps. Let a request arrive and
+A theorem states a requirement that must hold with certainty. Here it says the charge count never exceeds one in six steps. Let a request arrive and
 its reply get lost. If the retry arrives too, look at `charges` in the counterexample.
 Replace the increment with `if charges == 0 { charges := 1 }` to model a server that
 recognizes the second request as the same payment.
@@ -83,7 +85,7 @@ theorem never_charged_twice : Client |= always[6] charges <= 1
 
 ## Claims with bounds
 
-At 95% success per attempt, three attempts deliver with probability `0.999875`. The client
+A claim sets an acceptable probability for a requirement. At 95% success per attempt, three attempts deliver with probability `0.999875`. The client
 needs the third attempt only if the first two fail, with probability `0.0025`. The first
 claim sets a minimum for delivery; the second sets a maximum for needing that last call.
 
@@ -105,9 +107,9 @@ claim rarely_three_tries : Retry |= eventually[3] tries == 3 with prob <= 0.01
 
 ## Rough numbers
 
-Suppose the failure rate is fixed, but you have three estimates for it. In `param fail`,
-the number after each colon describes how plausible the estimate is. These numbers aren't
-the chances of drawing one rate or another; they need not sum to one.
+A fuzzy parameter represents an estimate that stays fixed throughout a run. In `param fail`,
+the number after each colon rates the support for that candidate. Possibilities are specified
+independently: several candidates can have full support.
 
 Both attempts use the same rate. At 2% loss they both fail with probability `0.0004`;
 at 5% it's `0.0025`. Read the parameter table before deciding whether the `0.999` delivery
@@ -125,6 +127,7 @@ claim one_retry_is_enough : not (first and second) with prob >= 0.999
 
 ## Evidence and Bayes' rule
 
+Conditioning revises the distribution of possible causes when new evidence arrives.
 Before the alert, the model puts the chance of a bad deployment at 20%. The alert is much
 more common for a database fault. Seeing it reduces the chance of a bad deployment to `4/67`.
 `given alert` conditions just one query; `observe alert` conditions the queries that follow it.
@@ -141,7 +144,8 @@ observe alert
 
 ## Runs of any length
 
-Start halfway between zero and six dollars. Fair bets make either stopping point equally
+An unbounded query includes runs that continue past any chosen step limit. In this game,
+start halfway between zero and six dollars. Fair bets make either stopping point equally
 likely. The expected number of steps is nine, although no fixed number of steps guarantees
 that the game is over. Leave the horizon off `eventually` to include those longer games.
 
@@ -162,7 +166,8 @@ theorem never_negative : Game |= always money >= 0
 
 ## Tests ranked by probability
 
-The three most likely runs finish the job on attempt one, two or three. The missing case is
+A probability-ranked suite lets you choose which histories to replay against an implementation.
+For this job, the three most likely runs finish on attempt one, two or three. The missing case is
 three failures in a row. `#tests` reports both the suite's coverage and a failing run.
 Use its named decisions to drive a fake service in an implementation test.
 

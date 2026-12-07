@@ -1,8 +1,11 @@
 # Your first model
 
-Build a client that stops after its first successful call or its third attempt. Each call
-fails independently with probability 0.1. You'll compute how often the client gives up and
-check that it stays within the retry limit.
+A Haze model records the state of a system and the rules for taking its next step. A query
+asks what those steps lead to; a requirement tells the checker which outcomes are acceptable.
+
+In this tutorial you'll model a client that stops after its first successful call or its
+third attempt. Each call fails independently with probability 0.1. You'll calculate how
+often the client gives up and check that it stays within its retry limit.
 
 To run the model, [install Haze](Installation.md) or paste the code into the
 [playground](https://haze-lang.pages.dev/play/).

@@ -38,8 +38,11 @@ Cloudflare Pages at https://haze-lang.pages.dev/; see [Releasing](../docs/Releas
 
 ## Editing a page
 
-Start with the task the reader came to do. State the outcome and the assumptions that matter
-to it. Use the actual checker text, versions and links to upstream decisions; distinguish a
+Introduce the tool before the worked example: who uses it, what they give it, and what they
+get back. An example should answer a question the introduction has made worth asking.
+State the outcome directly. Put an assumption next to the result it changes, a runtime
+limit next to the operation, and a detailed trust boundary in the reference. Avoid generic
+disclaimers. Use the actual checker text, versions and links to upstream decisions; distinguish a
 model's probability from a measurement. A button label should say what changes when it is
 pressed. Don't repeat an introduction as an eyebrow, headline, summary and first paragraph.
 

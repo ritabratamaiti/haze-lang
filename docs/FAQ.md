@@ -2,20 +2,19 @@
 
 ## Is Haze ready to use?
 
-Version 0.1 is an experimental release. You can edit and check a model in the
-[browser](https://haze-lang.pages.dev/play/), run the checker in [CI](CI.md), or replay
-generated runs against an implementation. The [conformance example](../examples/Conformance/README.md)
-runs locally with Python and the `haze` binary. Pin the checker version in CI; the language
-may change between releases. There is a browser editor but no IDE extension in this release.
+Haze 0.1 runs in the [browser](https://haze-lang.pages.dev/play/), on a local machine, and
+in [CI](CI.md). You can check requirements, inspect failing runs, and replay them against
+an implementation. The [conformance example](../examples/Conformance/README.md) runs with
+Python and the `haze` binary. The 0.1 language is experimental: pin the version in CI for a
+stable syntax and result format. This release's interactive editor is the browser playground.
 
 ## Should I use Haze or PRISM?
 
-In Haze, the [three-send example](https://haze-lang.pages.dev/play/?example=rough-numbers)
-checks a 99.99% delivery target without assuming the loss rate is known exactly. It reports
-the probability at each candidate rate, checks the belief bound and shows a failure at 5%
-loss. Haze models discrete steps. If your question depends on continuous time, a
-nondeterministic choice, or a reward structure, those are distinctions that PRISM and Storm
-support and Haze doesn't. The [comparison](Comparison.md#prism-and-storm) describes the
+Use Haze for discrete-step programs with random events and estimates that stay fixed during
+a run. Use PRISM or Storm when the question requires continuous time, a nondeterministic
+scheduler, or a reward structure. The [three-send example](https://haze-lang.pages.dev/play/?example=rough-numbers)
+shows the Haze workflow: check a 99.99% delivery target at each candidate loss rate, inspect
+the belief bound, and trace the failure at 5% loss. The [comparison](Comparison.md#prism-and-storm) describes the
 supported properties and links the results for models checked with all three tools.
 
 ## Why fuzzy parameters and not a prior distribution?

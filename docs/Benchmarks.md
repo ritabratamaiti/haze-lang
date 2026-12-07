@@ -1,5 +1,7 @@
 # Checking Haze against PRISM and Storm
 
+This benchmark checks the numerical answers from Haze against independently computed
+reference values. It uses the same starting states and questions in each checker.
 Across 13 discrete-time model instances from [PRISM](https://www.prismmodelchecker.org/),
 Haze returned the exact reference fraction for 21 of 26 properties. For the other five, it
 returned certified intervals that enclosed the reference value. Each interval's width was
@@ -66,7 +68,7 @@ All five intervals are for unbounded expected times: one on Herman's nine-proces
 four on the larger leader elections. Those checks include strongly connected components with
 more than 120 states. Haze uses floating point to propose bounds for those components, then
 checks the bounds with rational arithmetic. For example, the exact expectation in the last
-row is 512/429 rounds. Haze enclosed that fraction; it didn't return the fraction itself.
+row is 512/429 rounds. Haze returned an interval around that fraction.
 
 Read the errors as relative differences in the printed numbers. PRISM 4.11's default relative
 convergence tolerance of 10⁻⁶ tells the solver when to stop; it doesn't guarantee that
@@ -74,8 +76,7 @@ relative error. Storm 2.0.0 prints ten significant digits by default, so roundin
 its column. PRISM's `-exact` engine in this benchmark doesn't handle step-bounded properties
 such as `F<=10`.
 
-These runs compare numerical answers, not throughput, memory use or maximum model size. The
-[language reference](Language-Reference.md#limits) gives Haze's exploration budgets;
+For questions about model size, the [language reference](Language-Reference.md#limits) gives Haze's exploration budgets;
 [How Haze compares](Comparison.md#prism-and-storm) describes the model types and results.
 
 ## Reproducing

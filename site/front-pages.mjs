@@ -8,14 +8,14 @@ export function homePage({ modelLink, preview, install, firstModel, esc }) {
   return `<header class="hero"><div class="wrap front-intro">
   <h1><picture><source media="(prefers-color-scheme: light)" srcset="images/logo-light.svg"><img class="hero-logo" src="images/logo-dark.svg" alt="Haze"></picture>
     A modeling language for uncertainty</h1>
-  <p>Write the rules a system follows, including which events happen by chance. Haze calculates the probability of an outcome and can show a run that breaks a requirement. If a rate is only an estimate, you can check several plausible values.</p>
+  <p>Describe how a system behaves and the requirement it has to meet. Haze calculates probabilities from those rules. A counterexample shows the sequence of events that breaks a requirement. When a rate is an estimate, Haze checks the same system at each plausible value.</p>
   <nav class="intro-links" aria-label="Getting started"><a class="btn primary" href="play/">Open the playground</a><a href="docs/first-model/">Write your first model</a><a href="docs/agents/">Agent guide</a></nav>
 </div></header>
 
 <section class="wrap payment-example" aria-labelledby="payment-question">
 <div class="payment-intro">
   <h2 id="payment-question">Is it safe to retry a payment?</h2>
-  <p>The request might never have reached the bank. Or the bank might have charged the card and lost the reply. Both look like a timeout to the checkout.</p>
+  <p>A checkout needs to recover from a timeout without billing the customer twice. The bank sees whether it received the request and took the money. The checkout sees the same timeout whether the request went missing or only the reply did.</p>
   <p>In the starting model, up to three attempts with 10% independent message loss give a <strong>${startingRisk}</strong> chance of a repeat charge. Try reusing the purchase reference.</p>
   <nav class="intro-links" aria-label="Payment example"><a class="btn primary" data-payment-source href="${modelLink}">Open the model</a><a href="demo/">Watch the retry</a></nav>
 </div>
@@ -42,7 +42,7 @@ export function homePage({ modelLink, preview, install, firstModel, esc }) {
 
 <div class="wrap front"><section class="front-section case-spread" aria-labelledby="retry-history">
   <div><h2 id="retry-history">Read the bank's ledger</h2>
-    <p>Follow one payment. Both requests reach the bank, but only the second reply reaches the checkout. The reference switch changes the last entry in the ledger.</p>
+    <p>The ledger shows how a second charge happens; the probability above tells you how often. In this run both requests reach the bank, but only the second reply reaches the checkout. Reusing the reference changes the last entry.</p>
     <figure class="property-line"><figcaption>The question Haze checks across all runs</figcaption>
       <pre><code id="hero-query">${esc(chargeQuery(false))}</code></pre></figure>
   </div>
@@ -56,7 +56,8 @@ export function homePage({ modelLink, preview, install, firstModel, esc }) {
 </section>
 
 <section id="try-it" class="front-section"><div class="section-head"><h2>What if you don't know the loss rate?</h2><a href="play/?example=${firstModel.id}">Open the delivery model</a></div>
-  <p>A client gets three independent tries to deliver a message. At 2% loss per send, delivery succeeds 99.9992% of the time. At 5% loss it succeeds 99.9875% of the time. A 99.99% target sits between those two answers.</p>
+  <p>A lost message is random. The loss rate itself can be uncertain when the available measurements support more than one estimate. Haze keeps each candidate rate fixed while it checks the delivery policy.</p>
+  <p>The client below gets three independent tries. At 2% loss per send, delivery succeeds 99.9992% of the time. At 5% loss it succeeds 99.9875% of the time. A 99.99% target sits between those two answers.</p>
   <p>In the starting model, <code>param loss</code> lists the rates and the support for each estimate. The checker rejects the target. Change <code>0.9999</code> to <code>0.999</code> in the claim and select <strong>Run</strong>.</p>
   <div class="widget" id="try"><noscript><pre class="code" id="noscript-code">${esc(firstModel.code)}</pre><p>Save the source as <code>delivery.hz</code> and run <code>haze delivery.hz</code> with the <a href="docs/installation/">local checker</a>.</p></noscript></div>
 </section>
@@ -96,21 +97,22 @@ export function homePage({ modelLink, preview, install, firstModel, esc }) {
 
 export function projectsPage() {
   const tools = [
-    ["haze-skills", "Haze Skills", "Teach an agent to write a finite model, read the checker output and turn a trace into a test."],
-    ["haze-mcp", "Haze MCP", "Pass model text to a local MCP tool. It returns Haze's JSON diagnostics, including rejected claims."],
-    ["haze-agent-hooks", "Haze Agent Hooks", "A comment such as <code>haze: models/delivery.hz</code> tells the agent which model to revisit after an edit."],
-    ["setup-haze", "Set up Haze", "Install a pinned checker in GitHub Actions. A pull request fails its model check if a requirement no longer holds."],
+    ["haze-skills", "Haze Skills", "Project-local instructions for turning a requirement into a model, interpreting its verdict, and replaying a failure against the implementation."],
+    ["haze-mcp", "Haze MCP", "Gives a coding agent a tool that runs Haze on your machine. The agent sends model text and gets the checker's diagnostics back."],
+    ["haze-agent-hooks", "Haze Agent Hooks", "Connects source files to their models. After an edit, the hook tells the agent which models to recheck."],
+    ["setup-haze", "Set up Haze", "Runs model checks on pull requests. The action installs the checker version you select and fails the step when a requirement is rejected."],
   ];
   return `<div class="wrap directory"><header class="page-head"><h1>Made with Haze</h1>
-  <p>The same <code>.hz</code> file can run in a terminal, in an agent session, or on a pull request. These projects supply the tools around the checker; each has its own release.</p></header>
+  <p>Haze programs describe a system once so people and tools can run the same check. Use <a href="#agents">the development tools</a> to keep a model with the code it describes, or <a href="#oracle">Haze Oracle</a> to forecast an event and find out which assumptions drive the decision.</p></header>
   <section id="agents"><h2>For coding agents and CI</h2>
-  <p>Start with the <a href="../docs/agents/">two-attempt delivery model</a>. A second independent attempt brings delivery up to 99%; a retry on the same failed connection doesn't. Your agent can run that check with the CLI alone.</p>
+  <p>An agent can run Haze while it edits code, and CI can check the same file before a merge. The <a href="../docs/agents/">agent guide</a> walks through a complete check. Choose the tool for the part you want to automate.</p>
   <dl class="register projects">${tools.map(([slug, name, desc]) => `<dt><a href="${repo}/${slug}">${name}</a></dt><dd>${desc}
   <a class="version" aria-label="${name} release v0.1.0" href="${repo}/${slug}/releases/tag/v0.1.0">v0.1.0</a></dd>`).join("")}</dl></section>
-  <section id="oracle"><h2>Oracle: forecasts you can rerun</h2>
-  <p>Three reviewers each sign on time 90% of the time. If their schedules are independent, the chance of getting two signatures is 97.2%.
-  If they all wait for the same build, it's 90%. The release target is 95%, so Oracle requests the build configuration before choosing between the two answers.</p>
-  <p>Oracle also fits Haze programs to data. On 4,376 held-out hours of DC bikeshare demand, its Brier score was 0.03428.
-  Logistic regression scored 0.03870; a histogram booster did better at 0.03356. Lower is better.</p>
-  <p><a href="${repo}/haze-oracle">Run the release decision</a> · <a href="${repo}/haze-oracle/tree/v0.1.0/examples/bike-demand">Inspect every bikeshare forecast</a> · <a href="${repo}/haze-oracle/releases/tag/v0.1.0">Oracle v0.1.0</a></p></section></div>`;
+  <section id="oracle"><h2>Haze Oracle</h2>
+  <p>Oracle is a forecasting system for decisions that depend on uncertain events. Give it a question, a deadline, and the evidence available so far. It runs competing explanations as Haze programs and reports which ones meet your decision threshold. For recurring events it can learn a predictor from past outcomes.</p>
+  <h3>Find out which assumption changes a decision</h3>
+  <p>In the <a href="${repo}/haze-oracle#run-the-release-decision">release example</a>, a manager needs two of three signatures by Friday. Each reviewer signs on time 90% of the time. Independent schedules give a 97.2% chance of getting the approvals. If all three sign together exactly when one shared build finishes on time, the chance is 90%. The 95% target falls between them, so Oracle requests the build configuration.</p>
+  <h3>Score forecasts against outcomes</h3>
+  <p>The <a href="${repo}/haze-oracle/tree/main/examples/bike-demand">bikeshare case</a> predicts whether DC will record at least 200 rentals in the coming hour. On 4,376 held-out historical hours, Haze scored 0.03428 on Brier loss, compared with 0.03870 for logistic regression and 0.03356 for histogram boosting. Lower scores mean the probabilities were closer to the outcomes.</p>
+  <p><a href="${repo}/haze-oracle">Use Oracle</a> · <a href="${repo}/haze-oracle/releases/tag/v0.1.0">Download v0.1.0</a></p></section></div>`;
 }

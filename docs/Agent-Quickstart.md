@@ -1,6 +1,13 @@
 # Check a reliability target with your agent
 
-Ask your coding agent to check a 99% delivery target for a client with two attempts. Each
+Use Haze when you want an agent to check a reliability claim against the code it is reviewing.
+The agent identifies the rule and its assumptions, writes them as a `.hz` program, and runs
+the checker. Ask it to bring back the verdict and the part of the implementation that supports
+each assumption.
+
+## Worked example: does a retry get a fresh chance?
+
+The policy here sets a 99% delivery target for a client with two attempts. Each
 attempt on its own succeeds 90% of the time. The answer depends on what happens on retry:
 does it get a fresh chance, or do both attempts need the same connection? Check both models:
 
@@ -13,8 +20,8 @@ def shared() : Bool := let connected := flip(0.9) in connected or connected
 
 `independent()` misses only if both flips fail: 0.1 × 0.1 = 0.01. Its delivery probability
 is `99/100`, exactly the target. `shared()` draws `connected` once and uses that value for
-both attempts. Its probability stays at `9/10`. To choose between those answers, find out
-what the implementation reuses on a retry. The two models don't supply weights for an average.
+both attempts. Its probability stays at `9/10`. To choose between those answers, inspect
+whether the retry opens a new connection or reuses the first one.
 
 ## Give the agent a way to check
 
@@ -24,9 +31,9 @@ without an MCP client. The [Haze Skills release](https://github.com/ritabratamai
 includes instructions for writing `.hz` files, reading results, and generating regression tests.
 
 If you use [Haze MCP](https://github.com/ritabratamaiti/haze-mcp), pass the complete program
-to `haze_check` in its `source` argument. Ask for the output and the assumption behind each
-probability. If the checker rejects a requirement, keep the threshold and report the failing
-case. If the agent couldn't run the checker, it should say so instead of reporting a verdict.
+to `haze_check` in its `source` argument. A rejected requirement has a diagnostic: keep the
+original threshold and report what failed. If the tool itself fails, report the execution
+error so the check can be rerun.
 
 ## Keep the result with the code
 

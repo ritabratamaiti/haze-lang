@@ -1,5 +1,12 @@
 # How Haze compares
 
+Choose a tool by the question you need to answer. Haze checks a requirement on an executable
+model with discrete events and uncertain input values. PRISM and Storm also handle continuous
+time and nondeterministic choices. A proof assistant can establish a theorem for every size
+of a system; an implementation test runs the actual code.
+
+## A delivery policy with an estimated loss rate
+
 Does a client with three chances to send a request meet a 99.99% delivery target? In
 [the runnable Haze model](https://haze-lang.pages.dev/play/?example=rough-numbers), each send
 can fail independently at the same fixed loss rate. At 2% loss, delivery succeeds with
@@ -9,7 +16,7 @@ If the rate is an estimate, list the candidate rates and assign a possibility to
 Haze reports the delivery probability at each rate and combines the results into a lower
 bound (*belief*) and an upper bound (*plausibility*). The claim here requires a minimum, so
 Haze compares the belief, about 0.999759, with 0.9999 and rejects it. The output also shows
-three lost sends at 5% loss. That run illustrates a failure; it doesn't determine the bound.
+three lost sends at 5% loss. The trace explains one failure; the bound includes all modeled runs.
 
 ## PRISM and Storm
 
@@ -18,7 +25,7 @@ can all answer probability questions about discrete-time Markov chains. On 26 pr
 from PRISM's die, ring, and leader-election models, Haze returned **21 exact reference
 fractions and five certified intervals** enclosing the corresponding reference fractions.
 The [results and reproduction commands](Benchmarks.md) identify the models, properties,
-and engines. This comparison measures agreement on those answers, not speed or capacity.
+and engines used to compare numerical answers.
 
 For unknown rates, [PRISM's parametric checks](https://www.prismmodelchecker.org/manual/RunningPRISM/ParametricModelChecking/)
 can return a rational function of the rate, and its [interval models](https://www.prismmodelchecker.org/manual/ModelTypes/UncertainModels/)
@@ -30,7 +37,7 @@ use that rate. Haze checks all three attempts at 5% when it evaluates that assig
 
 | Feature | Haze | PRISM and Storm |
 |---|---|---|
-| Model | Discrete-time steps written with assignments, conditionals and assertions. Each parameter assignment defines a Markov chain. The language has no nondeterministic scheduler or continuous-time transitions. | Both support discrete- and continuous-time Markov chains and Markov decision processes. [PRISM](https://www.prismmodelchecker.org/manual/) also supports probabilistic timed automata and partially observable models; [Storm](https://www.stormchecker.org/documentation/background/models.html) also supports Markov automata. |
+| Model | Discrete-time steps written with assignments, conditionals and assertions. Each parameter assignment defines a Markov chain. | Both support discrete- and continuous-time Markov chains and Markov decision processes. [PRISM](https://www.prismmodelchecker.org/manual/) also supports probabilistic timed automata and partially observable models; [Storm](https://www.stormchecker.org/documentation/background/models.html) also supports Markov automata. |
 | Property | A state property or one temporal operator: `after[k]`, `always` or `eventually`. The latter two can be bounded or unbounded. `given` conditions a state or `after[k]` property. `#expect` includes expected steps to a condition. | Temporal logics including PCTL, CSL and LTL, and reward queries. The available properties depend on the model type and engine. |
 | State space | Tracks configurations explicitly. Merges equal configurations and drops variables that can't affect the property. | Both have explicit and symbolic engines. A symbolic engine can represent sets of states and transitions with a decision diagram. |
 | Arithmetic | Rational arithmetic. For unbounded checks, Haze solves components of up to 120 states exactly. For larger components it proposes bounds numerically and checks them in rational arithmetic. | Numerical and exact modes. The cross-check records both the default and exact-engine results. |
@@ -51,12 +58,12 @@ server that recognizes the same payment from one that charges twice.
 
 In Lean you can state and prove a theorem for every replica count `N`. A Haze check takes a
 particular model and computes a result without a proof script. On a three-replica model,
-`always[6]` checks through step six and `always` checks without a time horizon. Removing
-the time bound doesn't establish the property for four replicas, let alone for every `N`.
+`always[6]` checks through step six and `always` checks without a time horizon. Both results
+apply to the three-replica model; a different replica count defines a different check.
 
 Haze uses [Lean 4](https://lean-lang.org/) as its implementation language. Its kernel
 rechecks the types and grades from the elaborator. The Lean proofs cover the grade lattice
-and laws of the fuzzy connectives, not the checker as a whole. [Trust and testing](Design.md#trust-and-testing)
+and laws of the fuzzy connectives. [Trust and testing](Design.md#trust-and-testing)
 distinguishes those proofs from numerical certificates and independent tests.
 
 ## Probabilistic programming languages

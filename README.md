@@ -2,8 +2,14 @@
 
 # <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/icon-dark.svg"><img src="docs/images/icon-light.svg" alt="" width="34" height="34"></picture> Haze
 
-Haze is a language for checking software under uncertainty. You write the rules a program follows.
-The checker can calculate the probability of an outcome or show a sequence of events that breaks a requirement.
+Haze is a modeling language for checking reliability requirements. Describe how a system behaves,
+which events happen by chance, and which inputs are estimates. Haze computes probabilities or
+bounds from those rules. A counterexample shows the sequence of events behind a failed requirement.
+
+[Write your first model](docs/Getting-Started.md) · [Install Haze](#install) ·
+[Check a model with a coding agent](docs/Agent-Quickstart.md)
+
+## Worked example: a checkout without a receipt
 
 Take a checkout that retries a payment. If the bank charges the card but its reply gets lost, the
 next request can charge the card again. In the [interactive checkout](https://haze-lang.pages.dev/#retry-heading),
@@ -11,16 +17,15 @@ each request and reply has an independent 10% chance of getting lost. With at mo
 the chance of a repeat charge is **9.72%** (`243/2500`). Tell the bank to recognize the same purchase
 reference on every attempt and that probability drops to **zero**. The loss rate hasn't changed.
 
-[Watch the ticket walkthrough](https://haze-lang.pages.dev/demo/) · [Install Haze](#install) ·
-[Check a model with a coding agent](docs/Agent-Quickstart.md)
+[Follow the payment from timeout to second charge](https://haze-lang.pages.dev/demo/).
 
 <a id="example"></a>
 
 ## What if the loss rate is only an estimate?
 
-Suppose a client gets three tries to deliver a message and promises 99.99% delivery.
-A lost send is a random event. The loss *rate* is a different kind of unknown: you might have
-good evidence for 2% and weaker evidence for 5%. Here is the whole model:
+A service can have evidence for several failure rates. Haze represents the support for each rate
+separately from the random events that use it. In this delivery model, the client gets three
+tries and promises 99.99% delivery. A 2% loss rate has the strongest support; 5% is also plausible.
 
 ```haze
 param loss : Num ~= {0.01: 0.6, 0.02: 1, 0.05: 0.5, 0.1: 0.2}
@@ -34,8 +39,8 @@ claim delivered : not (lost1 and lost2 and lost3) with prob >= 0.9999
 ```
 
 In `0.05: 0.5`, the first number is the loss rate and the second is the support for that
-estimate. It doesn't mean half the sends use a 5% rate. Haze checks three independent sends
-at **each fixed rate**. Two rows explain why the choice matters:
+estimate. Haze checks three independent sends at **each fixed rate**. Two rows explain why
+the choice matters:
 
 | Loss per send | Chance all three are lost | Chance of delivery |
 |---|---:|---:|
@@ -55,9 +60,9 @@ The [payment model](examples/payments_retry.hz) asks two different questions: is
 enough, and can the server **ever** charge twice? The naive client meets its delivery target but
 fails the second check. Haze reports the step, the loss rate, and the charge count on a failing run.
 
-A model isn't the implementation. The [payment conformance example](examples/Conformance/README.md)
-replays losses against a Python client and compares its outcomes with Haze's. `#tests` can also give
-you runs in probability order and tell you how much probability your test suite covers.
+To test the implementation, the [payment conformance harness](examples/Conformance/README.md)
+replays losses against a Python client and compares its outcomes with Haze's. `#tests` gives
+you runs in probability order and reports how much probability your test suite covers.
 
 [![A payment moving through the retry model](docs/images/demo.gif)](https://haze-lang.pages.dev/#retry-heading)
 
@@ -66,7 +71,7 @@ you runs in probability order and tell you how much probability your test suite 
 - **Against other checkers.** On 13 discrete-time model instances from PRISM, Haze returned the exact
   reference fraction for 21 of 26 properties. For the other five it returned certified intervals
   containing the reference values. The [PRISM and Storm comparison](docs/Benchmarks.md) includes
-  the models and commands. It compares numerical answers, not execution speed.
+  the models, commands, and exact-engine answers used as references.
 - **Against released libraries.** Four Fibonacci waits in go-retry took 11 seconds where the
   documented sequence gave seven. BackON's Fibonacci delays grew while their jitter stayed tied
   to the minimum delay. The upstream maintainers wrote [go-retry #55](https://github.com/sethvargo/go-retry/pull/55)
@@ -95,7 +100,8 @@ irm https://raw.githubusercontent.com/ritabratamaiti/haze-lang/main/install.ps1 
 For CI, pin the release. `haze --json delivery.hz` writes one diagnostic per line, so a script or
 agent can read the failing requirement without parsing terminal text. The [CI guide](docs/CI.md)
 and [Made with Haze](https://haze-lang.pages.dev/made-with-haze/) cover the GitHub Action,
-MCP server, agent skills and edit hooks. Oracle is a separate forecasting project there.
+MCP server, agent skills and edit hooks. [Haze Oracle](https://github.com/ritabratamaiti/haze-oracle)
+uses Haze programs to forecast events and identify the assumptions that change a decision.
 
 The [installation guide](docs/Installation.md) also covers Docker, manual downloads and source builds.
 Without a local installation, use the [browser playground](https://haze-lang.pages.dev/play/),
@@ -106,8 +112,9 @@ or [Codespaces](https://codespaces.new/ritabratamaiti/haze-lang).
 ## Build
 
 Haze is implemented in Lean 4. The elaborator translates a model to a small core; a separate
-kernel rechecks its types and its dependence on randomness or uncertain inputs. This is not a
-proof that the whole checker is correct. See [design and trust](docs/Design.md#trust-and-testing).
+kernel rechecks its types and its dependence on randomness or uncertain inputs.
+[Design and trust](docs/Design.md#trust-and-testing) describes which laws Lean proves and
+how the numerical results are checked.
 
 With [elan](https://github.com/leanprover/elan) installed, these commands use the version in
 [`lean-toolchain`](lean-toolchain):

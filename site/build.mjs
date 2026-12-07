@@ -256,7 +256,7 @@ for (const name of ["payment-demo.mp4", "payment-demo.vtt", "poster.jpg", "haze-
   cpSync(join(SITE, "content", "demo", name), join(DIST, "demo", name));
 page("made-with-haze", layout({ root: "../", path: "made-with-haze/", canonical: "made-with-haze/",
   title: "Made with Haze · Projects and agent tools", script: "docs",
-  description: "Install Haze agent skills, MCP, edit hooks and GitHub Actions. Run Haze Oracle's release decision and real-data forecasts.",
+  description: "Use Haze Oracle to forecast events from executable models, or bring the Haze checker into a coding agent, editor workflow, or pull request.",
   body: projectsPage() }));
 page("play", layout({ root: "../", path: "play/", canonical: "play/", title: "Playground · Haze", script: "play", wide: true,
   description: "Write and check Haze models in your browser.",
@@ -265,7 +265,7 @@ page("play", layout({ root: "../", path: "play/", canonical: "play/", title: "Pl
   data: { presets: PRESETS } }));
 page("tour", layout({ root: "../", path: "tour/", canonical: "tour/", title: "Tour · Haze", script: "tour",
   description: "A short interactive tour of the Haze language.",
-  body: `<div class="wrap"><header class="page-head"><h1>Language tour</h1><p>Start with a pair of dice. Each of the nine chapters gives you one model to change and a result to compare.</p></header></div>
+  body: `<div class="wrap"><header class="page-head"><h1>Language tour</h1><p>Learn to describe random events, check requirements over time, and turn a failing run into a test. Each of the nine chapters pairs an editable model with the checker's answer.</p></header></div>
   <div class="wrap tour"><nav id="tour-nav" aria-label="Chapters">${TOUR.map((c, i) => `<a href="#${c.id}">${i + 1}. ${esc(c.title)}</a>`).join("")}</nav><div>
     <div id="tour-prose">${TOUR[0].html}</div>
     <div class="widget" id="tour-widget"><noscript><div id="${TOUR[0].id}">${codeBlock("tour-noscript", TOUR[0].code)}</div>
@@ -306,7 +306,7 @@ for (const [i, d] of rendered.entries()) {
 page("docs", layout({ root: "../", path: "docs/", canonical: "docs/", title: "Documentation · Haze", script: "docs",
   description: "Documentation for Haze: installation, a first model, guides, the language reference and how Haze compares with other tools.",
   body: `<div class="wrap directory"><header class="page-head"><h1>Haze manual</h1>
-  <p>New to Haze? <a href="first-model/">Give a client three attempts</a> and calculate how often it gives up. If you have a result already, <a href="results/">read a probability, a bound, or a failing run</a>.</p></header>
+  <p>The manual covers writing a model, stating the requirement, and interpreting the verdict. Start with <a href="first-model/">your first model</a> to build and check a retry policy. For an existing result, <a href="results/">read the bounds or trace the failure</a>.</p></header>
   ${DOC_SECTIONS.map(([section, pages]) => `<section><h2>${section}</h2><dl class="register">${pages.map(([id,label,,summary]) => `<dt><a href="${id}/">${esc(label)}</a></dt><dd>${esc(summary)}</dd>`).join("")}</dl></section>`).join("")}
   </div>` }));
 

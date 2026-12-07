@@ -37,10 +37,10 @@ export const examples = [
 export const docSections = [
   ["Getting started", [
     ["installation", "Install Haze", "docs/Installation.md", "Get a binary for your machine or build the checker with Lean."],
-    ["first-model", "Your first model", "docs/Getting-Started.md", "Give a client three attempts and check whether its call succeeds."],
+    ["first-model", "Your first model", "docs/Getting-Started.md", "Describe state and steps, ask for a probability, and turn a requirement into a check."],
     ["results", "Read a result", "docs/Reading-Results.md", "Find the probability, bound or counterexample for each declaration."]]],
   ["Using the checker", [
-    ["agents", "Coding agents", "docs/Agent-Quickstart.md", "Give an agent the same two delivery attempts under two different assumptions."],
+    ["agents", "Coding agents", "docs/Agent-Quickstart.md", "Have an agent model a requirement and bring back the verdict and the assumptions that produced it."],
     ["fuzzy", "Uncertain parameters", "docs/Fuzzy-Parameters.md", "Specify plausible rates without assigning probabilities to them."],
     ["testing", "Test an implementation", "examples/Conformance/README.md", "Compare a Python payment client with the runs of its model."],
     ["ci", "Continuous integration", "docs/CI.md", "Fail a build on a rejected requirement and keep the JSON diagnostics."]]],
@@ -50,6 +50,6 @@ export const docSections = [
   ["Design and evidence", [
     ["design", "Design and semantics", "docs/Design.md", "Follow a declaration from source to the kernel and solver."],
     ["comparison", "Comparing model checkers", "docs/Comparison.md", "Compare the questions each tool can express and the meaning of its answers."],
-    ["prism", "PRISM and Storm benchmarks", "docs/Benchmarks.md", "Inspect 21 matching fractions and five certified intervals on 26 properties."],
+    ["prism", "PRISM and Storm benchmarks", "docs/Benchmarks.md", "Compare Haze's probabilities and expected times with exact-engine reference values on 26 properties."],
     ["faq", "Common questions", "docs/FAQ.md", "Release status, arithmetic, practical size limits and licensing."]]],
 ];

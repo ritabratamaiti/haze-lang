@@ -1,10 +1,12 @@
 # Haze as a grader
 
-[`retry_policy.hz`](retry_policy.hz) is a small task with a fixed specification, and
-[`grade.py`](grade.py) grades answers to it with Haze. It shows how a Haze model can serve as an
-exact, automatic checker for an AI evaluation or an RL environment: the task author writes the
-model and the requirements, the agent submits a decision, and Haze either accepts it or returns
-the run that breaks it.
+Use Haze as a grader when an agent's answer is a design decision with a checkable requirement.
+The task author fixes the system and its requirements. The agent supplies values for the
+decision variables. The grader runs the model and returns a verdict, with a failing run
+when a requirement is violated.
+
+In this example, [`retry_policy.hz`](retry_policy.hz) defines the requirements and
+[`grade.py`](grade.py) checks the submitted retry policy.
 
 The task: a payment client sends a charge request and waits for the reply. Either message can be
 lost, and the loss rate is about 1%, maybe 5%, at worst 10%. Choose how many attempts the client
@@ -30,5 +32,5 @@ pass can't come from a lucky simulation. A failing answer comes with a concrete 
 which is useful feedback for an agent and a way to audit the grader itself. Answers that aren't
 well formed get exit status 2 and an error message.
 
-The grader checks the decision against the model, not against a real payment system. Whether
-the model matches real code is a separate question; see [Testing real code](../Conformance/README.md).
+The verdict covers the policy in the supplied model. To test a payment implementation with
+the same decisions, follow [Testing real code](../Conformance/README.md).

@@ -7,21 +7,21 @@ summary: I compared the documented behavior of 32 libraries with their implement
 ---
 # Checking 32 resilience libraries against their own docs
 
-Four waits of one, one, two and three seconds take seven seconds. The version of go-retry
-I tested waited one, two, three and five: eleven seconds before the fourth retry. It was an
-unusually easy discrepancy to see. With random delays, the expected and observed behavior
-can both look plausible in a single test.
+I checked whether 32 resilience libraries kept the timing, capacity and sampling promises in
+their documentation. Seven discrepancies survived a separate review and a run against the
+released package. Each report links the [Haze model](https://github.com/ritabratamaiti/haze-lang/tree/main/examples/Found)
+to the implementation it describes.
 
-I checked timing, capacity and sampling promises in 32 libraries. For each of the seven
-reports below, there is both a [Haze model](https://github.com/ritabratamaiti/haze-lang/tree/main/examples/Found)
-and a check against the package. The version matters: go-retry has since changed the timer.
+The easiest discrepancy to see was a timer. Four waits of one, one, two and three seconds
+add up to seven. The version of go-retry I tested waited one, two, three and five: eleven
+seconds before the fourth retry. With random delays a single run can look plausible under
+both the documented rule and the implemented one.
 
 ## How I went about it
 
 I started with a statement in a README or API reference that could be wrong. I read the code
 that made the decision, wrote down its possible outcomes, and checked the statement against
-that model. A failed claim wasn't enough to file an issue. The same behavior had to show up
-in the released package.
+that model. Before filing an issue I checked for the same behavior in the released package.
 
 A separate review compared each model with the source, checked old issues and reran the
 examples on a clean install. It corrected figures, dropped a proposed resilience4j fix,
@@ -39,7 +39,6 @@ narrowed the failsafe-go claim and identified a second affected path in pybreake
 | retry (npm) | with `randomize`, retry *i* waits `random * minTimeout * factor^i` | the waits are sorted, so with `factor: 1` the first is under 1.1s 65% of the time instead of 10% | [#103](https://github.com/tim-kos/node-retry/issues/103) |
 | [go-retry](https://github.com/sethvargo/go-retry) | `NewFibonacci` waits 1, 1, 2, 3, so 4 retries take at most 7s | it waits 1, 2, 3, 5, so they take 11s | [#54](https://github.com/sethvargo/go-retry/issues/54) |
 
-These are discrepancies in observable behavior, not reports of production outages.
 The go-retry maintainer chose to change the code: [PR #55](https://github.com/sethvargo/go-retry/pull/55)
 shipped in [v0.6.0](https://github.com/sethvargo/go-retry/releases/tag/v0.6.0). The node-retry
 report distinguishes changing the distribution from documenting the one callers already get.
