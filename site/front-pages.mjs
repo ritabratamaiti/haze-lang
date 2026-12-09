@@ -9,7 +9,7 @@ export function homePage({ modelLink, preview, install, firstModel, esc }) {
   <h1><picture><source media="(prefers-color-scheme: light)" srcset="images/logo-light.svg"><img class="hero-logo" src="images/logo-dark.svg" alt="Haze"></picture>
     A modeling language for uncertainty</h1>
   <p>Describe how a system behaves and the requirement it has to meet. Haze calculates probabilities from those rules. A counterexample shows the sequence of events that breaks a requirement. When a rate is an estimate, Haze checks the same system at each plausible value.</p>
-  <nav class="intro-links" aria-label="Getting started"><a class="btn primary" href="play/">Open the playground</a><a href="docs/first-model/">Write your first model</a><a href="docs/agents/">Agent guide</a></nav>
+  <nav class="intro-links" aria-label="Getting started"><a class="btn primary" href="play/">Open the playground</a><a href="presentation/">Read the presentation</a><a href="docs/first-model/">Write your first model</a><a href="docs/agents/">Agent guide</a></nav>
 </div></header>
 
 <section class="wrap payment-example" aria-labelledby="payment-question">

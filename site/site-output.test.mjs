@@ -114,6 +114,34 @@ test("the film's media and accessible text travel with the site", () => {
   assert.deepEqual([...transcript.matchAll(/<p>(.*?)<\/p>/g)].map(m => m[1].replaceAll("&#39;", "'")), cues);
 });
 
+test("the public slide reader ships each slide with text and the same model as the PDF listing", () => {
+  const html = read("./dist/presentation/index.html");
+  assert.match(read("./dist/index.html"), /href="presentation\/"/);
+  assert.match(read("./dist/demo/index.html"), /href="\.\.\/presentation\/"/);
+  assert.match(read("./dist/sitemap.xml"), /<loc>https:\/\/haze-lang\.pages\.dev\/presentation\/<\/loc>/);
+  assert.match(html, /href="\.\.\/demo\/"/);
+  const slides = JSON.parse(read("./dist/presentation/reader.json"));
+  assert.deepEqual(slides, JSON.parse(read("./content/presentation/reader.json")));
+  const panels = [...html.matchAll(/<details name="haze-slides"[^>]*>[\s\S]*?<img src="([^"]+)"[\s\S]*?<figcaption><p>(.*?)<\/p>[\s\S]*?<\/details>/g)];
+  assert.equal(panels.length, slides.length);
+  panels.forEach(([, image, caption], i) => {
+    assert.equal(caption.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&"), slides[i].text);
+    const png = readFileSync(new URL(`./dist/presentation/${image}`, import.meta.url));
+    assert.equal(png.toString("ascii", 1, 4), "PNG");
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1440, 810]);
+  });
+  const model = read("./dist/presentation/delivery.hz");
+  const hash = html.match(/id="presentation-play" href="\.\.\/play\/#code=z([^"]+)"/)[1];
+  assert.equal(source(hash), model);
+  const relaxed = html.match(/id="presentation-relaxed" href="\.\.\/play\/#code=z([^"]+)"/)[1];
+  assert.notEqual(relaxed, hash);
+  assert.equal(source(relaxed), model.replace("with prob >= 0.9999", "with prob >= 0.999"));
+  assert.ok(read("./dist/presentation/haze-overview.tex").includes("\\lstinputlisting{delivery.hz}"));
+  const pdf = readFileSync(new URL("./dist/presentation/haze-overview.pdf", import.meta.url));
+  assert.equal(pdf.toString("ascii", 0, 5), "%PDF-");
+  assert.deepEqual(pdf, readFileSync(new URL("./content/presentation/haze-overview.pdf", import.meta.url)));
+});
+
 test("the film opens its final example with five percent loss and no key", () => {
   const html = read("./dist/demo/index.html");
   const hash = html.match(/href="\.\.\/play\/#code=z([^"]+)">Run the 5% loss model/)[1];

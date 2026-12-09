@@ -1,0 +1,7 @@
+param loss : Num ~= {0.02: 1, 0.05: 1}
+input a : Bool ~ flip(loss)
+input b : Bool ~ flip(loss)
+input c : Bool ~ flip(loss)
+
+claim delivered : not (a and b and c)
+  with prob >= 0.9999

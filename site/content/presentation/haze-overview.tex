@@ -1,0 +1,278 @@
+% The web reader and this slide deck both use delivery.hz in this directory.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,booktabs,tabularx,array,amsmath,amssymb,listings,tikz}
+\usetikzlibrary{arrows.meta}
+\usefonttheme{serif}
+\definecolor{ink}{HTML}{172D34}
+\definecolor{muted}{HTML}{455B60}
+\definecolor{teal}{HTML}{0D6058}
+\definecolor{rust}{HTML}{9B412C}
+\definecolor{paper}{HTML}{FCFBF8}
+\definecolor{rulegray}{HTML}{C8D1CF}
+\setbeamercolor{normal text}{fg=ink,bg=paper}
+\setbeamercolor{frametitle}{fg=ink,bg=paper}
+\setbeamercolor{structure}{fg=teal}
+\setbeamercolor{footline}{fg=muted,bg=paper}
+\setbeamerfont{frametitle}{family=\rmfamily,series=\bfseries,size=\LARGE}
+\setbeamersize{text margin left=8.5mm,text margin right=8.5mm}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{frametitle}{%
+  \vspace*{2mm}\usebeamerfont{frametitle}\insertframetitle\par
+  \vspace{-1.3mm}{\color{rulegray}\rule{\textwidth}{.5pt}}\par\vspace{-1mm}}
+\newcommand{\division}{Technical overview}
+\setbeamertemplate{footline}{%
+  \hbox{\begin{beamercolorbox}[wd=\paperwidth,ht=2.8ex,dp=1.2ex,leftskip=8.5mm,rightskip=8.5mm]{footline}%
+  \sffamily\scriptsize R. Maiti \enspace/\enspace Haze\hfill\division\enspace/\enspace\insertframenumber
+  \end{beamercolorbox}}}
+\newcommand{\kicker}[1]{{\sffamily\small\bfseries\color{teal}#1}}
+\newcommand{\fine}[1]{{\sffamily\scriptsize\color{muted}#1}}
+\newcommand{\linkto}[2]{\href{#1}{\textcolor{teal}{#2}}}
+\newcommand{\sources}[1]{\par\vfill\fine{#1}\par}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\lstset{basicstyle=\ttfamily\fontsize{8.6}{11}\selectfont,columns=fullflexible,
+  keepspaces=true,showstringspaces=false,aboveskip=3pt,belowskip=1pt}
+\hypersetup{pdftitle={Haze: checking reliability before release},pdfauthor={Ritabrata Maiti},
+  pdfsubject={Probabilistic model checking, reliability engineering and software adoption},
+  colorlinks=true,urlcolor=teal}
+\pdfstringdefDisableCommands{\def\translate#1{#1}}
+\title{Haze: checking reliability before release}
+\author{Ritabrata Maiti}
+\date{December 2026}
+
+\begin{document}
+\begin{frame}[plain,t]
+\vspace*{5mm}
+\kicker{Technical overview}\hfill\fine{Haze 0.1.0 \enspace/\enspace December 2026}
+\par\vspace{7mm}
+{\fontsize{38}{42}\selectfont\bfseries Haze\par}
+{\fontsize{22}{26}\selectfont Checking reliability before release\par}
+\vspace{3mm}{\color{teal}\rule{27mm}{1pt}}\par\vspace{2mm}
+\begin{minipage}{.92\linewidth}
+\large Haze is a language for modeling uncertainty. Write the rules a system
+follows and the promise it has to keep. The checker calculates an outcome's
+probability or bounds and can show a failure to replay against code.
+\end{minipage}
+\vfill
+{\bfseries Ritabrata Maiti}\par\vspace{1.5mm}\small
+\linkto{https://haze-lang.pages.dev/presentation/}{Read and run the slides}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/demo/}{Watch the checkout demo}
+\enspace$\cdot$\enspace \linkto{https://github.com/ritabratamaiti/haze-lang}{Project source}
+\vspace{4mm}
+\end{frame}
+
+\section{A policy and its assumptions}
+\begin{frame}[t]{A timeout hides two different histories}
+A checkout sees no receipt. The request might have gone missing, or the bank
+might already have taken the money. Can the client safely try again?
+\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.53\textwidth}
+\kicker{One possible run}\par\vspace{1.5mm}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily\small,>=Stealth]
+  \node[anchor=south] at (.6,2.95) {Checkout};
+  \node[anchor=south] at (4.15,2.95) {Bank};
+  \draw[rulegray,densely dashed] (.6,.13)--(.6,2.94);
+  \draw[rulegray,densely dashed] (4.15,.13)--(4.15,2.94);
+  \draw[->,teal,thick] (.6,2.53)--node[above,text=ink]{pay} (4.15,2.53);
+  \node[anchor=west,font=\sffamily\footnotesize] at (4.23,2.53) {charge 1};
+  \draw[rust,thick,dashed] (4.15,1.66)--node[above,text=ink]{receipt} (2.03,1.66);
+  \draw[rust,thick] (1.92,1.54)--(2.14,1.78) (1.92,1.78)--(2.14,1.54);
+  \node[anchor=east,text=rust,font=\sffamily\footnotesize] at (1.84,1.66) {lost};
+  \draw[->,teal,thick] (.6,.68)--node[above,text=ink]{retry} (4.15,.68);
+  \node[anchor=west,text=rust,font=\sffamily\footnotesize\bfseries] at (4.23,.68) {charge 2};
+\end{tikzpicture}
+\column{.44\textwidth}
+\kicker{Across all runs of this model}\par\vspace{1.5mm}
+\small Up to three attempts. Each request and each reply is lost independently with probability \(p=0.1\).
+\par\vspace{2.5mm}
+\fine{Chance of two or more charges}\par\vspace{1mm}
+{\Large\bfseries\color{rust}9.72\%}\quad\small No reference (\(243/2500\)).\par\vspace{1mm}
+{\Large\bfseries\color{teal}0\%}\quad\small One purchase reference, reused by the client and honored by the bank.
+\end{columns}
+\sources{\linkto{https://haze-lang.pages.dev/\#retry-heading}{Change the loss rate or the payment reference}. Appendix A derives the unkeyed result.}
+\end{frame}
+
+\begin{frame}[t]{An uncertain loss rate changes the verdict}
+A service promises 99.99\% delivery in up to three independent sends. The
+loss rate is fixed during a run, but either 2\% or 5\% fits the available evidence.
+\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}
+\kicker{The complete Haze model}
+\lstinputlisting{delivery.hz}
+\column{.45\textwidth}
+\kicker{Delivery probability: \(1-p^3\)}\par\vspace{2mm}
+{\small\begin{tabular}{@{}lrl@{}}
+\toprule
+Loss \(p\) & Delivery & Target\\
+\midrule
+2\% & 99.9992\% & met\\
+5\% & 99.9875\% & missed\\
+\bottomrule
+\end{tabular}}\par\vspace{2.5mm}
+\small Each \texttt{flip} draws a fresh event at the chosen rate. The two
+\texttt{1}s mark both rates as fully plausible, not equally likely.
+\end{columns}
+\sources{\linkto{https://haze-lang.pages.dev/presentation/\#run}{Run this exact listing}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/docs/fuzzy/}{How fuzzy parameters work}}
+\end{frame}
+
+\section{Engineering workflow and evidence}
+\begin{frame}[t]{Run the check and change the requirement}
+\kicker{In the browser or at the command line}\par\vspace{2mm}
+Open the \linkto{https://haze-lang.pages.dev/presentation/\#run}{two-rate model} in the playground.
+For a local run, install the checker, download \texttt{delivery.hz}, and run:
+\par\vspace{2mm}
+{\large\ttfamily haze -\kern0pt-json delivery.hz}\par\vspace{2mm}
+{\small\begin{tabularx}{\textwidth}{@{}L{3.1cm}Y@{}}
+\toprule
+\texttt{belief} & \(7999/8000\), the lower bound on delivery.\\
+\texttt{plausibility} & \(124999/125000\), the upper bound.\\
+\texttt{accepted: false} & The lower bound misses \(0.9999\). The rejected claim gives the CLI exit code 1.\\
+\bottomrule
+\end{tabularx}}
+\par\vspace{2mm}\small
+Change the target to \texttt{0.999} and run again. Both bounds stay the same,
+but the new requirement passes. The CLI now exits with 0.
+\sources{\linkto{https://haze-lang.pages.dev/docs/installation/}{Install Haze}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/presentation/delivery.hz}{Download the model}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/docs/cli/}{Read the JSON records}}
+\end{frame}
+
+\begin{frame}[t]{From a model to an implementation test}
+A model verdict answers a question about a policy. A separate test checks
+whether the code follows that policy when it encounters the same failures.
+\par\vspace{3mm}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\sffamily\small]
+  \node[align=center,text width=3.65cm] (a) at (1.85,.65) {\textbf{Write the requirement}\\[-1pt]\footnotesize engineer or coding agent};
+  \node[align=center,text width=3.55cm] (b) at (6.70,.65) {\textbf{Check the model}\\[-1pt]\footnotesize exact result or failing run};
+  \node[align=center,text width=3.75cm] (c) at (11.65,.65) {\textbf{Replay in code}\\[-1pt]\footnotesize scripted inputs and assertions};
+  \draw[->,teal,thick] (a.east)--(b.west);
+  \draw[->,teal,thick] (b.east)--(c.west);
+\end{tikzpicture}
+\par\vspace{2mm}
+\kicker{The payment conformance harness}\par
+\small
+The Python test enumerates \textbf{15 complete loss histories} at each of four
+loss rates and compares charge counts, attempts, final status and latency with Haze.
+It catches all three deliberately changed clients: an extra retry, a wrong timeout,
+and missing reference reuse.
+\par\vspace{2mm}
+\small Keep the model with the policy. A coding agent can invoke the local checker;
+CI can run both the model check and the implementation test on a change.
+\sources{\linkto{https://haze-lang.pages.dev/docs/testing/}{Conformance harness and commands}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/made-with-haze/\#agents}{Agent and CI integrations}}
+\end{frame}
+
+\begin{frame}[t]{Checking the checker's arithmetic}
+Haze is written in Lean 4. Its own kernel rechecks types and dependence on
+random events or uncertain inputs. We compared numerical answers with
+exact reference results from PRISM 4.11 and Storm 2.0.0.
+\par\vspace{2mm}
+\kicker{Haze 0.1.0: 26 properties on 13 discrete-time model instances}\par\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+{\LARGE\bfseries\color{teal}21}\quad\textbf{exact fractions}\par
+\small Haze returned the same fraction as the reference checker.
+\column{.48\textwidth}
+{\LARGE\bfseries\color{teal}5}\quad\textbf{certified intervals}\par
+\small All five enclosed the reference value; each width was below \(10^{-11}\) times that value.
+\end{columns}
+\par\vspace{3mm}\small
+This comparison measures agreement on numerical answers. The test families cover dice,
+self-stabilizing rings and leader election. PRISM and Storm also handle continuous time
+and nondeterminism; Haze 0.1 models discrete steps.
+\sources{\linkto{https://haze-lang.pages.dev/docs/prism/}{Models, reference fractions and reproduction commands}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/docs/design/\#trust-and-testing}{Kernel and trust boundary}}
+\end{frame}
+
+\begin{frame}[t]{What changed in released libraries}
+I modeled the documented promise and reproduced each discrepancy in the released package.
+\par\vspace{2mm}
+{\small\begin{tabularx}{\textwidth}{@{}L{2.25cm}Y L{3.10cm}@{}}
+\toprule
+\textbf{Release} & \textbf{Documented vs.\ observed} & \textbf{Upstream record}\\
+\midrule
+go-retry 0.5.0 & Four Fibonacci waits, one-second base: seven seconds documented, eleven observed. &
+\linkto{https://github.com/sethvargo/go-retry/pull/55}{PR 55};
+\linkto{https://github.com/sethvargo/go-retry/releases/tag/v0.6.0}{released in 0.6.0}.\\[1mm]
+BackON 1.6.0 & Fibonacci delays grew; jitter stayed tied to the minimum delay. &
+\linkto{https://github.com/Xuanwo/backon/pull/256}{PR 256};
+\linkto{https://github.com/Xuanwo/backon/releases/tag/v1.7.0}{released in 1.7.0}.\\[1mm]
+bloom-filters 3.0.4 & At 1,000 entries: 1 false positive per 10,000 lookups requested, about 6.4 measured. &
+\linkto{https://github.com/Callidon/bloom-filters/issues/133}{Report 133 and measurements}.\\
+\bottomrule
+\end{tabularx}}
+\par\vspace{2mm}\small
+The maintainers wrote both released fixes. The linked report index documents
+\textbf{17 filed reports across 16 repositories}.
+\sources{\linkto{https://haze-lang.pages.dev/blog/checking-32-libraries/}{First investigation}
+\enspace$\cdot$\enspace \linkto{https://github.com/ritabratamaiti/haze-lang/tree/5c80d26cc5519f7f65eb69237748217961a14089/examples/Found}{Report index at the cited revision}}
+\end{frame}
+
+\section{Adoption}
+\begin{frame}[t]{How a team could evaluate Haze}
+A shared SDK is a useful starting point: one retry-policy change reaches many
+services, and a maintainer already owns the decision to merge it.
+\par\vspace{2mm}
+{\small\begin{tabularx}{\textwidth}{@{}L{3.2cm}Y@{}}
+\toprule
+\textbf{Available now} & Browser and native checker, a local MCP tool, and a GitHub Action for checking models in CI.\\
+\textbf{Proposed pilot} & Pick one upcoming change. Agree on a safety invariant and a delivery target. Put the model and a replay test in the team's repository.\\
+\textbf{Adoption test} & Ask a second maintainer to revise one assumption unaided. Measure time to the first useful check and whether the team keeps it in review.\\
+\textbf{Commercial test} & Would the platform lead fund a second policy after using the first? A budget commitment would distinguish interest from repeat demand.\\
+\bottomrule
+\end{tabularx}}
+\par\vspace{2mm}\small
+Haze is source-available under FSL-1.1-ALv2; each release converts to Apache 2.0 after two years.
+\sources{\linkto{https://github.com/ritabratamaiti/haze-lang/releases/tag/v0.1.0}{Release binaries}
+\enspace$\cdot$\enspace \linkto{https://github.com/ritabratamaiti/haze-lang/blob/main/LICENSE.md}{License}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/made-with-haze/}{Integrations and Oracle}}
+\end{frame}
+
+\appendix
+\renewcommand{\division}{Technical appendix}
+\begin{frame}[t]{A. Deriving the double-charge probability}
+Let \(p\) be independent loss per message. Write \(A\) for a lost request
+(\(a=p\)); \(B\) for a charge followed by a lost reply (\(b=(1-p)p\)); and
+\(R\) for a request that reaches the bank (\(r=1-p\)), regardless of its reply.
+\par\vspace{2mm}
+With at most three attempts and no deduplication, the first duplicate can occur
+only after one of three disjoint prefixes:
+\[
+        B R,\qquad A B R,\qquad B A R .
+\]
+\[
+ \Pr(C\ge 2)=br+abr+bar=p(1-p)^2(1+2p).
+\]
+\small At \(p=0.10\) the result is \(243/2500=9.72\%\); at \(p=0.05\) it is
+\(3971/80000=4.96375\%\). When the server honors a reused reference,
+\(C\le 1\) on every modeled run. Delivery can still fail.
+\sources{\linkto{https://github.com/ritabratamaiti/haze-lang/blob/5c80d26cc5519f7f65eb69237748217961a14089/site/src/hero-model.mjs}{Payment model source}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/\#retry-heading}{Run the check}}
+\end{frame}
+
+\begin{frame}[t]{B. Artifacts and references}
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\kicker{Run or reproduce}\par\vspace{2mm}\small
+\linkto{https://github.com/ritabratamaiti/haze-lang/tree/5c80d26cc5519f7f65eb69237748217961a14089}{Maiti. \emph{Haze source snapshot}.} Language, models and conformance tests.\par\vspace{2mm}
+\linkto{https://haze-lang.pages.dev/presentation/\#run}{\emph{Delivery under two possible loss rates}.} Editable model and local run instructions.\par\vspace{2mm}
+\linkto{https://haze-lang.pages.dev/docs/prism/}{\emph{Checking Haze against PRISM and Storm}.} Model families, versions, fractions and commands.\par\vspace{2mm}
+\linkto{https://haze-lang.pages.dev/demo/}{\emph{Did I just pay for that ticket twice?}} The checkout walkthrough, with the working model.
+\column{.46\textwidth}
+\kicker{Independent sources}\par\vspace{2mm}\small
+\linkto{https://www.prismmodelchecker.org/bibitem/KNP11/}{Kwiatkowska, Norman \& Parker.} PRISM tool paper. \emph{CAV}, 2011.\par\vspace{2mm}
+\linkto{https://doi.org/10.1007/s10009-021-00633-z}{Hensel et al.} The probabilistic model checker Storm. \emph{STTT}, 2022.\par\vspace{2mm}
+\linkto{https://github.com/sethvargo/go-retry/releases/tag/v0.6.0}{go-retry 0.6.0} and
+\linkto{https://github.com/Xuanwo/backon/releases/tag/v1.7.0}{BackON 1.7.0}. Maintainer release notes.\par\vspace{2mm}
+\linkto{https://github.com/Callidon/bloom-filters/issues/133}{bloom-filters issue 133}. Package version, measurement table and reproduction.
+\end{columns}
+\sources{\linkto{https://haze-lang.pages.dev/presentation/}{Public slide reader and downloads}
+\enspace$\cdot$\enspace \linkto{https://haze-lang.pages.dev/docs/reference/}{Language reference}}
+\end{frame}
+\end{document}

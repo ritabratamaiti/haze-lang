@@ -1,0 +1,62 @@
+[
+  {
+    "title": "Checking reliability before release",
+    "text": "Haze checks the rules a system follows when events can go wrong. A probability tells you how often a requirement holds in the model; a counterexample gives you a history to replay against code.",
+    "href": "../docs/first-model/",
+    "action": "Write a first model"
+  },
+  {
+    "title": "A timeout hides two different histories",
+    "text": "The bank charges the card but its receipt gets lost. A retry reaches the bank and charges it again. With up to three attempts and 10% independent loss per request and reply, the chance of two or more charges is 243/2500 (9.72%). Reusing one purchase reference, which the bank honors, makes it zero.",
+    "href": "../#retry-heading",
+    "action": "Change the payment rules"
+  },
+  {
+    "title": "An uncertain loss rate changes the verdict",
+    "text": "Three independent sends deliver with probability 1 − p³ at a fixed loss rate p. At 2% loss the delivery probability is 99.9992%; at 5% it is 99.9875%. Both rates are fully plausible in this model. Only one meets a 99.99% target.",
+    "href": "#run",
+    "action": "Get the complete program"
+  },
+  {
+    "title": "Run the check and change the requirement",
+    "text": "The checker reports a lower bound of 7999/8000 and an upper bound of 124999/125000. The 99.99% claim is rejected. Change the target to 99.9% and the same bounds now satisfy it.",
+    "href": "#run",
+    "action": "Try the edit in the playground"
+  },
+  {
+    "title": "From a model to an implementation test",
+    "text": "An engineer or coding agent writes the requirement. Haze checks the model. A separate test then supplies the same decisions to the implementation. The example Python payment client is exercised on 15 complete loss histories at four rates; the harness catches three deliberately changed clients.",
+    "href": "../docs/testing/",
+    "action": "Run the conformance harness"
+  },
+  {
+    "title": "Checking the checker's arithmetic",
+    "text": "On 26 properties across 13 discrete-time model instances, Haze 0.1.0 returned 21 exact reference fractions and five certified intervals containing the reference values. The reference answers come from PRISM 4.11 and Storm 2.0.0. The comparison measures numerical agreement.",
+    "href": "../docs/prism/",
+    "action": "Inspect the results and reproduction commands"
+  },
+  {
+    "title": "What changed in released libraries",
+    "text": "The go-retry maintainer fixed four Fibonacci waits that totaled eleven seconds instead of seven. BackON’s maintainer fixed jitter that stayed tied to the minimum wait as delays grew. A separate bloom-filters report measured about 6.4 false positives per 10,000 lookups where one was requested for a 1,000-entry filter.",
+    "href": "https://github.com/ritabratamaiti/haze-lang/tree/5c80d26cc5519f7f65eb69237748217961a14089/examples/Found",
+    "action": "Inspect the models and upstream records"
+  },
+  {
+    "title": "How a team could evaluate Haze",
+    "text": "A proposed pilot starts with one shared SDK and one pending policy change. Put the model and replay test in the repository. See whether a second maintainer can change an assumption unaided, whether the team keeps the check, and whether a sponsor would pay to extend it to another policy.",
+    "href": "../made-with-haze/",
+    "action": "See the available integrations"
+  },
+  {
+    "title": "A. Deriving the double-charge probability",
+    "text": "Let A denote a lost request, B a charge with a lost reply, and R an arriving request. The disjoint prefixes BR, ABR and BAR account for the first duplicate. Their probabilities sum to p(1 − p)²(1 + 2p): 9.72% at 10% message loss and 4.96375% at 5%.",
+    "href": "https://github.com/ritabratamaiti/haze-lang/blob/5c80d26cc5519f7f65eb69237748217961a14089/site/src/hero-model.mjs",
+    "action": "Read the payment model source"
+  },
+  {
+    "title": "B. Artifacts and references",
+    "text": "The PDF links the Haze source snapshot, model files, comparison commands, PRISM and Storm tool papers, and upstream issue and release records. The walkthrough follows the same checkout from the first lost receipt to the keyed retry.",
+    "href": "../demo/",
+    "action": "Watch the 2:08 demo"
+  }
+]

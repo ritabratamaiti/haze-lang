@@ -137,6 +137,16 @@ input { accent-color: var(--accent); }
 .watch { max-width: 62rem; }
 .watch video { display: block; width: 100%; height: auto; margin: 0 0 .7rem; }
 .watch .contents p { max-width: 66ch; margin-top: .75rem; }
+.presentation { max-width:66rem; }
+.slide-reader details { border-top:1px solid var(--line); }
+.slide-reader details:last-child { border-bottom:1px solid var(--line); }
+.slide-reader summary { padding:.65rem .15rem; font-weight:600; }
+.slide-number { margin-inline:.25rem .65rem; color:var(--muted); font: .85rem var(--mono); white-space:nowrap; }
+.slide-reader figure { margin:0 0 1.25rem; }
+.slide-reader img { display:block; width:100%; height:auto; border:1px solid var(--line); }
+.slide-reader figcaption { max-width:72ch; margin-top:.6rem; }
+.slide-reader figcaption p { margin-bottom:.3rem; }
+.presentation #run pre { margin-bottom:.65rem; }
 .directory .page-head + section { margin-top: 1rem; }
 @media (max-width: 710px) {
   .front .case-spread { grid-template-columns:minmax(0,1fr); gap:18px; }

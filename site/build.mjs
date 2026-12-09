@@ -236,6 +236,40 @@ const page = (dir, html) => { mkdirSync(join(DIST, dir), { recursive: true }); w
 page("", layout({ root: "./", path: "", canonical: "", title: "Haze · Probabilistic model checking", script: "home",
   description: "Haze is a modeling language for software with uncertain outcomes. Calculate probabilities, check requirements at several possible rates, and inspect a run that breaks a rule.",
   body: home, data: { presets: [firstModel, ...PRESETS.filter(p => p !== firstModel)], hero: HERO } }));
+const talkDir = join(SITE, "content", "presentation");
+const slides = JSON.parse(read(join(talkDir, "reader.json"))).map((slide, i) =>
+  ({ ...slide, image: `slide-${String(i + 1).padStart(2, "0")}.png` }));
+const delivery = read(join(talkDir, "delivery.hz"));
+const relaxedDelivery = delivery.replace("with prob >= 0.9999", "with prob >= 0.999");
+const [verdict] = check(delivery);
+const [relaxedVerdict] = check(relaxedDelivery);
+if (verdict?.kind !== "claim" || verdict.name !== "delivered" || verdict.accepted !== false)
+  throw new Error("The presentation expects its 99.99% delivery requirement to be rejected");
+if (relaxedVerdict?.accepted !== true || relaxedVerdict.belief !== verdict.belief || relaxedVerdict.plausibility !== verdict.plausibility)
+  throw new Error("The presentation expects the 99.9% requirement to pass with unchanged delivery bounds");
+page("presentation", layout({ root: "../", path: "presentation/", canonical: "presentation/",
+  title: "Checking reliability before release · Haze presentation", script: "docs",
+  image: `presentation/${slides[0].image}`,
+  description: "Follow a reliability requirement from a Haze model to a replay test. Read the slides, run the model, and inspect the evidence and proposed pilot.",
+  body: `<article class="wrap directory presentation"><header class="page-head"><h1>Checking reliability before release</h1>
+    <p>Haze is a modeling language for systems where outcomes are uncertain. A checkout that retries after a timeout can charge a customer twice. These slides show how to calculate that risk, test a fix against code, and evaluate Haze on a change to your own software.</p>
+    <nav class="intro-links" aria-label="Presentation resources"><a class="btn primary" href="haze-overview.pdf">Open the slides (PDF)</a>
+    <a href="../demo/">Watch the 2:08 demo</a><a href="#run">Run the example</a></nav></header>
+    <section aria-labelledby="slide-heading"><h2 id="slide-heading">Read the presentation</h2>
+    <p>Choose a slide to see the figure, its explanation, and the supporting material.</p>
+    <div class="slide-reader">${slides.map((s, i) => `<details name="haze-slides" id="slide-${i + 1}"${i === 0 ? " open" : ""}>
+      <summary><span class="slide-number">${i + 1} / ${slides.length}</span> ${esc(s.title)}</summary>
+      <figure><img src="${s.image}" alt="" width="1440" height="810" loading="${i === 0 ? "eager" : "lazy"}" decoding="async">
+      <figcaption><p>${esc(s.text)}</p><a href="${esc(s.href)}">${esc(s.action)}</a> · <a href="${s.image}" aria-label="Enlarge slide ${i + 1}">Enlarge slide</a></figcaption></figure>
+    </details>`).join("")}</div></section>
+    <section id="run"><h2>Run the delivery model</h2><p>The client gets three tries. The loss rate stays fixed for all three, but two values fit the evidence.
+    The checker gives a lower delivery bound of <code>${esc(verdict.belief)}</code> and an upper bound of <code>${esc(verdict.plausibility)}</code>.</p>
+    <pre class="code" aria-label="Delivery model"><code>${highlightHaze(delivery.trimEnd())}</code></pre>
+    <p><a id="presentation-play" href="../play/#code=${playHash(delivery)}">Open this model in the playground</a> · <a href="delivery.hz" download>Download delivery.hz</a></p>
+    <p>With the <a href="../docs/installation/">local checker</a>, run <code>haze --json delivery.hz</code>. The original target fails. Change <code>0.9999</code> to <code>0.999</code>, or <a id="presentation-relaxed" href="../play/#code=${playHash(relaxedDelivery)}">open the 99.9% version</a>. The bounds stay the same, and the new target passes.</p></section>
+    <p class="doc-meta">Ritabrata Maiti · December 2026 · <a href="haze-overview.tex" download>LaTeX source</a> (compile beside <a href="delivery.hz">delivery.hz</a>) · <a href="reader.json" download>Slide descriptions (JSON)</a></p></article>` }));
+for (const name of ["haze-overview.pdf", "haze-overview.tex", "delivery.hz", "reader.json", ...slides.map(s => s.image)])
+  cpSync(join(talkDir, name), join(DIST, "presentation", name));
 const transcript = read(join(SITE, "content", "demo", "payment-demo.vtt")).trim().split(/\n\n+/).slice(1).map(block => {
   const [timing, ...lines] = block.split("\n");
   if (!timing.includes(" --> ") || !lines.length) throw new Error("Missing timing or text in the payment captions");
@@ -251,7 +285,7 @@ page("demo", layout({ root: "../", path: "demo/", canonical: "demo/", title: "Di
     <a href="payment-demo.mp4">Download the video</a></video>
     <p><a href="../#retry-heading">Try the payment reference</a> · <a href="../play/#code=${playHash(heroSrc("0.05", false))}">Run the 5% loss model</a> · <a href="payment-demo.mp4?edition=ticket" download="haze-ticket-retry.mp4">Download the video</a></p>
     <details class="contents"><summary>Transcript</summary>${transcript}</details>
-    <p class="doc-meta"><a href="gallery-preview.png">Gallery preview</a> · <a href="haze-gallery.zip" download>Download the four screenshots</a> · <a href="haze-icon.gif">Animated Haze icon</a></p></article>` }));
+    <p class="doc-meta"><a href="../presentation/">Read the Haze presentation</a> · <a href="gallery-preview.png">Gallery preview</a> · <a href="haze-gallery.zip" download>Download the four screenshots</a> · <a href="haze-icon.gif">Animated Haze icon</a></p></article>` }));
 for (const name of ["payment-demo.mp4", "payment-demo.vtt", "poster.jpg", "haze-icon.gif", "gallery-preview.png", "haze-gallery.zip"])
   cpSync(join(SITE, "content", "demo", name), join(DIST, "demo", name));
 page("made-with-haze", layout({ root: "../", path: "made-with-haze/", canonical: "made-with-haze/",
@@ -427,7 +461,7 @@ cpSync(join(SITE, "public", "llms.txt"), join(DIST, "llms.txt"));
 writeFileSync(join(DIST, "404.html"), layout({ root: "/", path: "", title: "Page not found · Haze", script: "docs",
   description: "This page doesn't exist.",
   body: `<div class="wrap directory"><header class="page-head"><h1>Page not found</h1><p>This address doesn't point to a Haze page. <a href="/docs/">Browse the manual</a> or <a href="/gallery/">find an example model</a>.</p></header></div>` }));
-const pages = ["", "demo/", "play/", "tour/", "gallery/", "made-with-haze/", "docs/", ...DOCS.map((d) => `docs/${d.id}/`), "blog/", ...POSTS.map((p) => `blog/${p.slug}/`)];
+const pages = ["", "presentation/", "demo/", "play/", "tour/", "gallery/", "made-with-haze/", "docs/", ...DOCS.map((d) => `docs/${d.id}/`), "blog/", ...POSTS.map((p) => `blog/${p.slug}/`)];
 writeFileSync(join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 writeFileSync(join(DIST, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}sitemap.xml\n`);
 
@@ -441,7 +475,7 @@ console.log(`built site/dist (${(size(DIST) / 1e6).toFixed(1)} MB): ${PRESETS.le
 
 // ---- serve -------------------------------------------------------------------------------
 if (process.argv.includes("--serve")) {
-  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm", ".json": "application/json", ".mp4": "video/mp4", ".vtt": "text/vtt", ".jpg": "image/jpeg", ".gif": "image/gif", ".txt": "text/plain" };
+  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm", ".json": "application/json", ".mp4": "video/mp4", ".vtt": "text/vtt", ".jpg": "image/jpeg", ".gif": "image/gif", ".txt": "text/plain", ".pdf": "application/pdf", ".tex": "text/plain", ".hz": "text/plain" };
   createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
     let f = join(DIST, p);

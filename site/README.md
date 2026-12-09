@@ -32,6 +32,11 @@ node build.mjs --serve           # builds dist/ and serves it on http://localhos
   The walkthrough contrasts two timeouts before checking a retry with and without a stable payment reference.
   `/demo/` links to the executable 5% loss example and includes a transcript and MP4 download. `npm run test:pages`
   checks the playable model link and the MP4's video and audio tracks after a build.
+- `/presentation/` serves the public Beamer deck as a PDF and as a plugin-free slide reader.
+  Edit `content/presentation/haze-overview.tex` and the reflowable descriptions in `reader.json`.
+  The slide listing and playground link both use `delivery.hz`. From that directory run
+  `python render.py` with pdfLaTeX, PyMuPDF and Pillow to regenerate the PDF and PNGs. Commit those
+  assets so ordinary site builds need no TeX installation.
 
 The site uses relative links only, so it works at any path. The Website workflow deploys it to
 Cloudflare Pages at https://haze-lang.pages.dev/; see [Releasing](../docs/Releasing.md#the-website).
